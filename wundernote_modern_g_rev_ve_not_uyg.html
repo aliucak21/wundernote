@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WunderNote - Modern Görev ve Not Uyg</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #1e3a5f 0%, #2c5282 40%, #4a6b82 75%, #8fa3b0 100%);
+      --sidebar-bg: rgba(255, 255, 255, 0.90);
+      --panel-bg: rgba(255, 255, 255, 0.97);
+      --card-bg: rgba(255, 255, 255, 0.93);
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --border: rgba(15, 23, 42, 0.10);
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+    body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg-gradient);
+      background-size: cover;
+      background-attachment: fixed;
+      transition: background 0.4s ease;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 268px 1fr;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+
+    /* Sol Menü */
+    .sidebar {
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 12px;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+
+    .brand-title { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.85);
+      font-size: 13px;
+      outline: none;
+      color: var(--text);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+
+    .nav-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 2px; }
+    .nav-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 8px 8px 4px; }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-item:hover { background: rgba(37, 99, 235, 0.08); }
+    .nav-item.active { background: rgba(37, 99, 235, 0.16); color: var(--accent); font-weight: 700; }
+    .nav-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .nav-item-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-count { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(15, 23, 42, 0.08); color: var(--muted); }
+    .nav-item.active .nav-count { background: var(--accent); color: #fff; }
+    .nav-count.overdue { background: var(--danger); color: #fff; }
+
+    .custom-list-row { display: flex; align-items: center; gap: 4px; }
+    .del-list-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 12px;
+      opacity: 0.6;
+    }
+    .del-list-btn:hover { background: #fee2e2; color: var(--danger); opacity: 1; }
+
+    .sidebar-footer { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .add-list-form { display: flex; gap: 6px; }
+    .add-list-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      outline: none;
+      background: #fff;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-soft { background: rgba(15, 23, 42, 0.08); color: var(--text); }
+    .btn-soft:hover { background: rgba(15, 23, 42, 0.14); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+
+    .backup-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    /* Orta Alan */
+    .main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .topbar {
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #fff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .topbar h1 { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    .glass-btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.30);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+    .glass-btn:hover { background: rgba(15, 23, 42, 0.48); }
+    .glass-btn.active { background: #fff; color: var(--accent); border-color: #fff; }
+
+    .theme-dots { display: flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.28); padding: 4px 7px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.2); }
+    .theme-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.15s; }
+    .theme-dot:hover { transform: scale(1.18); }
+    .theme-dot.active { border-color: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+
+    .mobile-menu-btn { display: none; }
+
+    .content { flex: 1; overflow-y: auto; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Doğal Dil Görev Ekleme Çubuğu */
+    .add-task-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+    }
+    .add-plus-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 22px;
+      font-weight: 600;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .add-plus-btn:hover { background: var(--accent-hover); }
+    .add-task-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      min-width: 0;
+    }
+    .add-task-bar input::placeholder { color: rgba(255, 255, 255, 0.78); }
+
+    /* Hızlı Filtre Çipleri */
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 5px 11px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.15s, color 0.15s;
+    }
+    .chip:hover { background: rgba(255, 255, 255, 0.30); }
+    .chip.active { background: #fff; color: var(--accent); border-color: #fff; }
+
+    /* Görev Kartları */
+    .task-list { display: flex; flex-direction: column; gap: 8px; }
+    .task-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: pointer;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .task-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12); }
+    .task-card.selected { border-color: var(--accent); }
+    .task-card.completed { opacity: 0.72; }
+    .task-card.completed .task-title { text-decoration: line-through; color: var(--muted); }
+
+    .check-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #94a3b8;
+      background: #fff;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: #fff;
+      flex-shrink: 0;
+      margin-top: 1px;
+      transition: all 0.15s;
+    }
+    .check-btn:hover { border-color: var(--accent); }
+    .task-card.completed .check-btn { background: var(--success); border-color: var(--success); }
+
+    .task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .task-title { font-size: 14px; font-weight: 600; color: var(--text); word-break: break-word; }
+    .task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; }
+
+    .badge { padding: 2px 7px; border-radius: 6px; font-weight: 600; background: #f1f5f9; color: #475569; }
+    .badge-overdue { background: #fee2e2; color: #b91c1c; }
+    .badge-today { background: #dcfce7; color: #15803d; }
+    .badge-high { background: #fee2e2; color: #b91c1c; }
+    .badge-medium { background: #fef3c7; color: #b45309; }
+    .badge-low { background: #e0f2fe; color: #0369a1; }
+    .badge-tag { background: #ede9fe; color: #6d28d9; }
+
+    .sub-progress { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+    .sub-bar { flex: 1; max-width: 110px; height: 5px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .sub-bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.25s; }
+
+    .star-btn { border: none; background: transparent; font-size: 18px; cursor: pointer; color: #94a3b8; line-height: 1; padding: 2px; }
+    .star-btn.active { color: #f59e0b; }
+
+    /* Kanban */
+    .kanban-grid { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+    .kanban-col {
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 180px;
+    }
+    .kanban-head { display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 13px; font-weight: 700; padding: 0 2px 4px; }
+    .kanban-move { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .move-btn { border: none; background: #e2e8f0; color: #334155; font-size: 10px; font-weight: 600; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+    .move-btn:hover { background: var(--accent); color: #fff; }
+
+    /* Hızlı Notlar */
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .note-card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .note-card h3 { font-size: 14px; font-weight: 700; }
+    .note-card p { font-size: 13px; color: #475569; white-space: pre-wrap; line-height: 1.45; }
+    .note-form { background: var(--card-bg); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+    .note-form input, .note-form textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none; background: #fff; }
+
+    /* Sağ Detay Paneli */
+    .detail-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 360px;
+      max-width: 100vw;
+      height: 100vh;
+      background: var(--panel-bg);
+      backdrop-filter: blur(20px);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 30px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      z-index: 40;
+    }
+    .detail-panel.open { transform: translateX(0); }
+    .detail-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .detail-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+    }
+    .quick-dates { display: flex; gap: 5px; margin-top: 5px; }
+    .subtask-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+    .subtask-row span { flex: 1; word-break: break-word; }
+    .subtask-row span.done { text-decoration: line-through; color: var(--muted); }
+    .detail-foot { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+
+    /* Modallar */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+      max-width: 420px;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal h2 { font-size: 17px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .timer-display { font-size: 56px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: var(--accent); padding: 10px 0; }
+    .cmd-item { width: 100%; text-align: left; border: none; background: #f8fafc; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+    .cmd-item:hover { background: #eff6ff; color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+      z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.22);
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        width: 270px;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.25);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .kanban-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sol Menü -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">★</div>
+        <div style="min-width:0;">
+          <div class="brand-title">WunderNote - Modern Görev ve Not Uyg</div>
+          <div class="brand-sub">Kişisel üretkenlik alanı</div>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Görev, not veya etiket ara..." />
+      </div>
+
+      <div class="nav-scroll">
+        <div id="smartListsNav"></div>
+        <div class="nav-label">Özel Listeler</div>
+        <div id="customListsNav"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <form id="addListForm" class="add-list-form">
+          <input id="newListInput" type="text" placeholder="Yeni liste adı..." maxlength="28" />
+          <button type="submit" class="btn btn-primary">+</button>
+        </form>
+        <div class="backup-row">
+          <button id="exportBtn" type="button" class="btn btn-soft">⬇ Yedek Al</button>
+          <label class="btn btn-soft" style="cursor:pointer;">
+            ⬆ İçe Aktar
+            <input id="importInput" type="file" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Orta Ana Alan -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="glass-btn mobile-menu-btn" type="button">☰</button>
+          <h1 id="currentListTitle">Gelen Kutusu</h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="viewListBtn" class="glass-btn active" type="button">Liste</button>
+          <button id="viewKanbanBtn" class="glass-btn" type="button">Kanban</button>
+          <button id="pomodoroBtn" class="glass-btn" type="button">⏱ 25:00</button>
+          <button id="cmdBtn" class="glass-btn" type="button" title="Komut Paleti (/)">⌘ /</button>
+          <button id="soundBtn" class="glass-btn" type="button" title="Tamamlama Sesi">🔊</button>
+          <div id="themeDots" class="theme-dots" title="Tema Seç"></div>
+        </div>
+      </header>
+
+      <section class="content">
+        <!-- Doğal Dil Görev Ekleme Çubuğu -->
+        <form id="addTaskForm" class="add-task-bar">
+          <button type="submit" class="add-plus-btn" title="Görev Ekle">+</button>
+          <input id="newTaskInput" type="text" placeholder='Görev ekle... Örn: "yarın 14:30 Sunum hazırla !yüksek #iş"' autocomplete="off" />
+        </form>
+
+        <!-- Hızlı Filtre Çipleri -->
+        <div id="filterRow" class="filter-row">
+          <button type="button" class="chip active" data-filter="all">Tümü</button>
+          <button type="button" class="chip" data-filter="high">Yüksek Öncelik</button>
+          <button type="button" class="chip" data-filter="today">Bugün</button>
+          <button type="button" id="toggleCompletedChip" class="chip">Tamamlananları Gizle</button>
+        </div>
+
+        <!-- İçerik Konteyneri -->
+        <div id="mainContent"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Sağ Detay Paneli -->
+  <aside id="detailPanel" class="detail-panel" aria-label="Görev Detayı">
+    <div class="detail-head">
+      <strong style="font-size:14px;">Görev Detayı</strong>
+      <button id="closeDetailBtn" type="button" class="btn btn-soft">✕ Kapat</button>
+    </div>
+    <div id="detailBody" class="detail-body"></div>
+    <div class="detail-foot">
+      <span id="detailCreatedInfo" style="font-size:11px;color:var(--muted);"></span>
+      <button id="moveToTrashBtn" type="button" class="btn btn-danger">🗑 Çöp Kutusuna Taşı</button>
+    </div>
+  </aside>
+
+  <!-- Pomodoro Modalı -->
+  <div id="pomodoroModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>
+        <span>⏱ Odak Zamanlayıcısı (Pomodoro)</span>
+        <button id="closePomodoroBtn" type="button" class="btn btn-soft">✕</button>
+      </h2>
+      <div id="pomodoroDisplay" class="timer-display">25:00</div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button id="pomodoroStartBtn" type="button" class="btn btn-primary">Başlat</button>
+        <button id="pomodoroResetBtn" type="button" class="btn btn-soft">Sıfırla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Komut Paleti Modalı -->
+  <div id="cmdModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>
+        <span>Komut Paleti</span>
+        <button id="closeCmdBtn" type="button" class="btn btn-soft">✕</button>
+      </h2>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" class="cmd-item" data-cmd="view-list">📋 Liste görünümüne geç</button>
+        <button type="button" class="cmd-item" data-cmd="view-kanban">🗂 Kanban görünümüne geç</button>
+        <button type="button" class="cmd-item" data-cmd="open-pomodoro">⏱ Pomodoro zamanlayıcısını aç (25:00)</button>
+        <button type="button" class="cmd-item" data-cmd="go-notes">📝 Hızlı Notlar panosuna git</button>
+        <button type="button" class="cmd-item" data-cmd="go-today">☀️ Bugün listesine git</button>
+        <button type="button" class="cmd-item" data-cmd="toggle-sound">🔊 Tamamlama sesini aç / kapat</button>
+        <button type="button" class="cmd-item" data-cmd="export-json">⬇ JSON yedeği indir</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'wundernote_modern_v1';
+
+      const THEMES = [
+        { id: 'mountain', name: 'Dağ', bg: 'linear-gradient(135deg, #1e3a5f 0%, #2c5282 40%, #4a6b82 75%, #8fa3b0 100%)', swatch: '#2c5282' },
+        { id: 'wood', name: 'Ahşap', bg: 'linear-gradient(135deg, #3e2723 0%, #5d4037 50%, #795548 100%)', swatch: '#6d4c41' },
+        { id: 'sky', name: 'Gökyüzü', bg: 'linear-gradient(155deg, #0284c7 0%, #38bdf8 55%, #bae6fd 100%)', swatch: '#0284c7' },
+        { id: 'forest', name: 'Orman', bg: 'linear-gradient(135deg, #064e3b 0%, #047857 55%, #10b981 100%)', swatch: '#047857' },
+        { id: 'sunset', name: 'Gün Batımı', bg: 'linear-gradient(135deg, #4c1d95 0%, #be185d 45%, #ea580c 100%)', swatch: '#be185d' },
+        { id: 'dark', name: 'Koyu', bg: 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #334155 100%)', swatch: '#0f172a' }
+      ];
+
+      const SMART_LISTS = [
+        { id: 'inbox', name: 'Gelen Kutusu', icon: '📥' },
+        { id: 'today', name: 'Bugün', icon: '☀️' },
+        { id: 'starred', name: 'Yıldızlılar', icon: '⭐' },
+        { id: 'overdue', name: 'Gecikmiş', icon: '⚠️' },
+        { id: 'all', name: 'Tümü', icon: '📚' },
+        { id: 'notes', name: 'Hızlı Notlar', icon: '📝' },
+        { id: 'trash', name: 'Çöp Kutusu', icon: '🗑' }
+      ];
+
+      function dateOffset(days) {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      const todayStr = dateOffset(0);
+      const yesterdayStr = dateOffset(-1);
+
+      function getDefaultState() {
+        return {
+          theme: 'mountain',
+          sound: true,
+          view: 'list',
+          activeList: 'inbox',
+          filter: 'all',
+          showCompleted: true,
+          customLists: [
+            { id: 'list-is', name: 'İş' },
+            { id: 'list-ev', name: 'Ev' }
+          ],
+          tasks: [
+            {
+              id: 't1',
+              title: 'Haftalık proje sunumunu hazırla',
+              listId: 'list-is',
+              status: 'in_progress',
+              completed: false,
+              starred: true,
+              deleted: false,
+              dueDate: todayStr,
+              reminderTime: '14:30',
+              priority: 'high',
+              tags: ['iş', 'sunum'],
+              notes: 'İlk 5 slaytta özet rakamları ve takvimi vurgula.',
+              subtasks: [
+                { id: 's1', title: 'Verileri topla', done: true },
+                { id: 's2', title: 'Grafikleri güncelle', done: true },
+                { id: 's3', title: 'Son prova yap', done: false }
+              ],
+              createdAt: todayStr
+            },
+            {
+              id: 't2',
+              title: 'Market alışverişini tamamla',
+              listId: 'list-ev',
+              status: 'todo',
+              completed: false,
+              starred: false,
+              deleted: false,
+              dueDate: todayStr,
+              reminderTime: '18:00',
+              priority: 'medium',
+              tags: ['ev', 'alışveriş'],
+              notes: 'Süt, yumurta, ekmek ve kahve alınacak.',
+              subtasks: [
+                { id: 's4', title: 'Alışveriş listesini kontrol et', done: true },
+                { id: 's5', title: 'Bez çanta al', done: false }
+              ],
+              createdAt: todayStr
+            },
+            {
+              id: 't3',
+              title: 'Elektrik faturasını kontrol et',
+              listId: 'inbox',
+              status: 'todo',
+              completed: false,
+              starred: false,
+              deleted: false,
+              dueDate: yesterdayStr,
+              reminderTime: '',
+              priority: 'low',
+              tags: ['fatura'],
+              notes: 'Otomatik ödeme talimatını gözden geçir.',
+              subtasks: [],
+              createdAt: yesterdayStr
+            }
+          ],
+          notes: [
+            {
+              id: 'n1',
+              title: 'WunderNote Hızlı İpuçları',
+              body: 'Görev ekleme çubuğuna "yarın 15:00 Rapor !yüksek #iş" yazarak tarih, saat, öncelik ve etiketi tek seferde tanımlayabilirsin.',
+              updatedAt: todayStr
+            }
+          ]
+        };
+      }
+
+      function safeLoad() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          return { ...getDefaultState(), ...parsed };
+        } catch (err) {
+          return getDefaultState();
+        }
+      }
+
+      function safeSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Kısıtlı iframe ortamlarında sessizce devam et
+        }
+      }
+
+      let state = safeLoad();
+      let searchQuery = '';
+      let selectedTaskId = null;
+      let editingNoteId = null;
+      let pomodoroSec = 25 * 60;
+      let pomodoroTimer = null;
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function playDing() {
+        if (!state.sound) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.4);
+        } catch (e) {}
+      }
+
+      function applyTheme() {
+        const t = THEMES.find(x => x.id === state.theme) || THEMES[0];
+        document.documentElement.style.setProperty('--bg-gradient', t.bg);
+        document.querySelectorAll('.theme-dot').forEach(dot => {
+          dot.classList.toggle('active', dot.dataset.theme === t.id);
+        });
+      }
+
+      function initThemes() {
+        const wrap = document.getElementById('themeDots');
+        wrap.innerHTML = '';
+        THEMES.forEach(t => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-dot';
+          btn.dataset.theme = t.id;
+          btn.title = t.name;
+          btn.style.background = t.swatch;
+          btn.onclick = () => { state.theme = t.id; safeSave(); applyTheme(); showToast(`Tema: ${t.name}`); };
+          wrap.appendChild(btn);
+        });
+        applyTheme();
+      }
+
+      // Doğal dil ayrıştırıcı (Türkçe)
+      function parseNaturalTask(raw) {
+        let text = raw.trim();
+        let dueDate = state.activeList === 'today' ? dateOffset(0) : '';
+        let reminderTime = '';
+        let priority = 'none';
+        const tags = [];
+
+        if (/\b(bugün|bugun)\b/i.test(text)) {
+          dueDate = dateOffset(0);
+          text = text.replace(/\b(bugün|bugun)\b/gi, '');
+        } else if (/\b(yarın|yarin)\b/i.test(text)) {
+          dueDate = dateOffset(1);
+          text = text.replace(/\b(yarın|yarin)\b/gi, '');
+        }
+
+        const timeMatch = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+        if (timeMatch) {
+          reminderTime = `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
+          text = text.replace(timeMatch[0], '');
+        }
+
+        if (/!(yüksek|yuksek)/i.test(text)) {
+          priority = 'high';
+          text = text.replace(/!(yüksek|yuksek)/gi, '');
+        } else if (/!orta/i.test(text)) {
+          priority = 'medium';
+          text = text.replace(/!orta/gi, '');
+        } else if (/!(düşük|dusuk)/i.test(text)) {
+          priority = 'low';
+          text = text.replace(/!(düşük|dusuk)/gi, '');
+        }
+
+        text = text.replace(/#([\wçğıöşüÇĞİÖŞÜ-]+)/g, (_, tag) => {
+          const clean = tag.toLowerCase();
+          if (!tags.includes(clean)) tags.push(clean);
+          return '';
+        });
+
+        return {
+          title: text.replace(/\s{2,}/g, ' ').trim() || raw.trim(),
+          dueDate,
+          reminderTime,
+          priority,
+          tags
+        };
+      }
+
+      function getListCount(id) {
+        const today = dateOffset(0);
+        if (id === 'notes') return state.notes.length;
+        if (id === 'trash') return state.tasks.filter(t => t.deleted).length;
+        return state.tasks.filter(t => {
+          if (t.deleted || t.completed) return false;
+          if (id === 'inbox') return t.listId === 'inbox';
+          if (id === 'today') return t.dueDate === today;
+          if (id === 'starred') return t.starred;
+          if (id === 'overdue') return t.dueDate && t.dueDate < today;
+          if (id === 'all') return true;
+          return t.listId === id;
+        }).length;
+      }
+
+      function renderSidebar() {
+        const smartWrap = document.getElementById('smartListsNav');
+        smartWrap.innerHTML = SMART_LISTS.map(l => {
+          const count = getListCount(l.id);
+          const active = state.activeList === l.id ? 'active' : '';
+          const overdueCls = l.id === 'overdue' && count > 0 && !active ? 'overdue' : '';
+          return `
+            <button type="button" class="nav-item ${active}" data-list="${l.id}">
+              <span class="nav-item-left">${l.icon} <span>${esc(l.name)}</span></span>
+              ${count > 0 ? `<span class="nav-count ${overdueCls}">${count}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        smartWrap.querySelectorAll('.nav-item').forEach(btn => {
+          btn.onclick = () => {
+            state.activeList = btn.dataset.list;
+            safeSave();
+            closeMobileSidebar();
+            render();
+          };
+        });
+
+        const customWrap = document.getElementById('customListsNav');
+        customWrap.innerHTML = state.customLists.map(l => {
+          const count = getListCount(l.id);
+          const active = state.activeList === l.id ? 'active' : '';
+          return `
+            <div class="custom-list-row">
+              <button type="button" class="nav-item ${active}" data-custom="${l.id}">
+                <span class="nav-item-left">📋 <span>${esc(l.name)}</span></span>
+                ${count > 0 ? `<span class="nav-count">${count}</span>` : ''}
+              </button>
+              <button type="button" class="del-list-btn" data-del="${l.id}" title="Listeyi Sil">✕</button>
+            </div>
+          `;
+        }).join('');
+
+        customWrap.querySelectorAll('[data-custom]').forEach(btn => {
+          btn.onclick = () => {
+            state.activeList = btn.dataset.custom;
+            safeSave();
+            closeMobileSidebar();
+            render();
+          };
+        });
+
+        customWrap.querySelectorAll('[data-del]').forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.del;
+            state.tasks.forEach(t => { if (t.listId === id) t.listId = 'inbox'; });
+            state.customLists = state.customLists.filter(l => l.id !== id);
+            if (state.activeList === id) state.activeList = 'inbox';
+            safeSave();
+            showToast('Liste silindi');
+            render();
+          };
+        });
+      }
+
+      function getFilteredTasks() {
+        const q = searchQuery.toLowerCase();
+        const today = dateOffset(0);
+        return state.tasks.filter(t => {
+          if (state.activeList === 'trash') return t.deleted;
+          if (t.deleted) return false;
+
+          if (q) {
+            const hay = `${t.title} ${t.notes} ${(t.tags || []).join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+
+          if (state.activeList === 'inbox' && t.listId !== 'inbox') return false;
+          if (state.activeList === 'today' && t.dueDate !== today) return false;
+          if (state.activeList === 'starred' && !t.starred) return false;
+          if (state.activeList === 'overdue' && !(t.dueDate && t.dueDate < today && !t.completed)) return false;
+          if (!['inbox', 'today', 'starred', 'overdue', 'all'].includes(state.activeList) && t.listId !== state.activeList) return false;
+
+          if (state.filter === 'high' && t.priority !== 'high') return false;
+          if (state.filter === 'today' && t.dueDate !== today) return false;
+          if (!state.showCompleted && t.completed && state.activeList !== 'trash' && state.view === 'list') return false;
+          return true;
+        });
+      }
+
+      function taskCardHTML(t, isKanban) {
+        const today = dateOffset(0);
+        const isOverdue = t.dueDate && t.dueDate < today && !t.completed;
+        const isToday = t.dueDate === today;
+        const subTotal = (t.subtasks || []).length;
+        const subDone = (t.subtasks || []).filter(s => s.done).length;
+        const subPct = subTotal ? Math.round((subDone / subTotal) * 100) : 0;
+        const pLabel = { high: 'Yüksek', medium: 'Orta', low: 'Düşük' }[t.priority] || '';
+
+        const badges = [];
+        if (t.dueDate) {
+          badges.push(`<span class="badge ${isOverdue ? 'badge-overdue' : isToday ? 'badge-today' : ''}">📅 ${isToday ? 'Bugün' : t.dueDate}</span>`);
+        }
+        if (t.reminderTime) badges.push(`<span class="badge">⏰ ${esc(t.reminderTime)}</span>`);
+        if (pLabel) badges.push(`<span class="badge badge-${t.priority}">${pLabel}</span>`);
+        (t.tags || []).forEach(tag => badges.push(`<span class="badge badge-tag">#${esc(tag)}</span>`));
+
+        const trashActions = t.deleted ? `
+          <div class="kanban-move">
+            <button type="button" class="move-btn" data-restore="${t.id}">↩ Geri Al</button>
+            <button type="button" class="move-btn" style="background:#fee2e2;color:#b91c1c;" data-perm-del="${t.id}">Kalıcı Sil</button>
+          </div>
+        ` : '';
+
+        const kanbanActions = (!t.deleted && isKanban) ? `
+          <div class="kanban-move">
+            ${t.status !== 'todo' ? `<button type="button" class="move-btn" data-status="${t.id}|todo">Yapılacak</button>` : ''}
+            ${t.status !== 'in_progress' ? `<button type="button" class="move-btn" data-status="${t.id}|in_progress">Devam Ediyor</button>` : ''}
+            ${t.status !== 'done' ? `<button type="button" class="move-btn" data-status="${t.id}|done">Tamamlandı</button>` : ''}
+          </div>
+        ` : '';
+
+        return `
+          <div class="task-card ${t.completed ? 'completed' : ''} ${selectedTaskId === t.id ? 'selected' : ''}" data-open="${t.id}">
+            ${!t.deleted ? `<button type="button" class="check-btn" data-check="${t.id}" title="Tamamla">${t.completed ? '✓' : ''}</button>` : ''}
+            <div class="task-body">
+              <div class="task-title">${esc(t.title)}</div>
+              ${badges.length ? `<div class="task-meta">${badges.join('')}</div>` : ''}
+              ${subTotal ? `
+                <div class="sub-progress">
+                  <div class="sub-bar"><div class="sub-bar-fill" style="width:${subPct}%"></div></div>
+                  <span>${subDone}/${subTotal}</span>
+                </div>
+              ` : ''}
+              ${trashActions}
+              ${kanbanActions}
+            </div>
+            ${!t.deleted ? `<button type="button" class="star-btn ${t.starred ? 'active' : ''}" data-star="${t.id}" title="Yıldızla">${t.starred ? '★' : '☆'}</button>` : ''}
+          </div>
+        `;
+      }
+
+      function bindTaskEvents(container) {
+        container.querySelectorAll('[data-open]').forEach(card => {
+          card.onclick = () => openDetail(card.dataset.open);
+        });
+        container.querySelectorAll('[data-check]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const t = state.tasks.find(x => x.id === btn.dataset.check);
+            if (!t) return;
+            t.completed = !t.completed;
+            t.status = t.completed ? 'done' : 'todo';
+            if (t.completed) playDing();
+            safeSave();
+            render();
+            if (selectedTaskId === t.id) renderDetail();
+          };
+        });
+        container.querySelectorAll('[data-star]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const t = state.tasks.find(x => x.id === btn.dataset.star);
+            if (!t) return;
+            t.starred = !t.starred;
+            safeSave();
+            render();
+          };
+        });
+        container.querySelectorAll('[data-status]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const [id, st] = btn.dataset.status.split('|');
+            const t = state.tasks.find(x => x.id === id);
+            if (!t) return;
+            t.status = st;
+            t.completed = (st === 'done');
+            if (t.completed) playDing();
+            safeSave();
+            render();
+          };
+        });
+        container.querySelectorAll('[data-restore]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const t = state.tasks.find(x => x.id === btn.dataset.restore);
+            if (t) { t.deleted = false; safeSave(); showToast('Görev geri yüklendi'); render(); }
+          };
+        });
+        container.querySelectorAll('[data-perm-del]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            state.tasks = state.tasks.filter(x => x.id !== btn.dataset.permDel);
+            if (selectedTaskId === btn.dataset.permDel) closeDetail();
+            safeSave();
+            showToast('Kalıcı olarak silindi');
+            render();
+          };
+        });
+      }
+
+      function renderNotes(container) {
+        const q = searchQuery.toLowerCase();
+        const list = state.notes.filter(n => !q || `${n.title} ${n.body}`.toLowerCase().includes(q));
+        const editing = editingNoteId ? state.notes.find(n => n.id === editingNoteId) : null;
+
+        container.innerHTML = `
+          <form id="noteForm" class="note-form">
+            <input id="noteTitle" type="text" placeholder="Not başlığı..." value="${editing ? esc(editing.title) : ''}" />
+            <textarea id="noteBody" rows="3" placeholder="Serbest notunu yaz...">${editing ? esc(editing.body) : ''}</textarea>
+            <div style="display:flex;gap:6px;justify-content:flex-end;">
+              ${editing ? `<button type="button" id="cancelNoteEdit" class="btn btn-soft">İptal</button>` : ''}
+              <button type="submit" class="btn btn-primary">${editing ? 'Güncelle' : 'Not Ekle'}</button>
+            </div>
+          </form>
+          <div style="height:10px;"></div>
+          <div class="notes-grid">
+            ${list.length ? list.map(n => `
+              <div class="note-card">
+                <h3>${esc(n.title)}</h3>
+                <p>${esc(n.body)}</p>
+                <div style="display:flex;gap:6px;justify-content:space-between;align-items:center;margin-top:auto;">
+                  <span style="font-size:11px;color:var(--muted);">${esc(n.updatedAt || '')}</span>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-soft" data-edit-note="${n.id}">Düzenle</button>
+                    <button type="button" class="btn btn-danger" data-del-note="${n.id}">Sil</button>
+                  </div>
+                </div>
+              </div>
+            `).join('') : `<div class="empty-state" style="grid-column:1/-1;">Henüz hızlı not yok.</div>`}
+          </div>
+        `;
+
+        document.getElementById('noteForm').onsubmit = (e) => {
+          e.preventDefault();
+          const title = document.getElementById('noteTitle').value.trim() || 'Başlıksız Not';
+          const body = document.getElementById('noteBody').value.trim();
+          if (!body && !title) return;
+          if (editingNoteId) {
+            const target = state.notes.find(n => n.id === editingNoteId);
+            if (target) { target.title = title; target.body = body; target.updatedAt = dateOffset(0); }
+            editingNoteId = null;
+            showToast('Not güncellendi');
+          } else {
+            state.notes.unshift({ id: 'n_' + Date.now(), title, body, updatedAt: dateOffset(0) });
+            showToast('Not eklendi');
+          }
+          safeSave();
+          render();
+        };
+        const cancelBtn = document.getElementById('cancelNoteEdit');
+        if (cancelBtn) cancelBtn.onclick = () => { editingNoteId = null; render(); };
+
+        container.querySelectorAll('[data-edit-note]').forEach(btn => {
+          btn.onclick = () => { editingNoteId = btn.dataset.editNote; render(); };
+        });
+        container.querySelectorAll('[data-del-note]').forEach(btn => {
+          btn.onclick = () => {
+            state.notes = state.notes.filter(n => n.id !== btn.dataset.delNote);
+            safeSave();
+            showToast('Not silindi');
+            render();
+          };
+        });
+      }
+
+      function renderMain() {
+        const smart = SMART_LISTS.find(l => l.id === state.activeList);
+        const custom = state.customLists.find(l => l.id === state.activeList);
+        document.getElementById('currentListTitle').textContent = smart ? smart.name : (custom ? custom.name : 'Gelen Kutusu');
+
+        document.getElementById('viewListBtn').classList.toggle('active', state.view === 'list');
+        document.getElementById('viewKanbanBtn').classList.toggle('active', state.view === 'kanban');
+        document.getElementById('soundBtn').textContent = state.sound ? '🔊' : '🔇';
+
+        const isNotes = state.activeList === 'notes';
+        const isTrash = state.activeList === 'trash';
+        document.getElementById('addTaskForm').style.display = (isNotes || isTrash) ? 'none' : 'flex';
+        document.getElementById('filterRow').style.display = (isNotes || isTrash) ? 'none' : 'flex';
+
+        document.querySelectorAll('[data-filter]').forEach(ch => {
+          ch.classList.toggle('active', ch.dataset.filter === state.filter);
+        });
+        document.getElementById('toggleCompletedChip').textContent = state.showCompleted ? 'Tamamlananları Gizle' : 'Tamamlananları Göster';
+
+        const container = document.getElementById('mainContent');
+        if (isNotes) {
+          renderNotes(container);
+          return;
+        }
+
+        const tasks = getFilteredTasks();
+        if (!tasks.length) {
+          container.innerHTML = `<div class="empty-state">${isTrash ? 'Çöp kutusu boş.' : 'Bu görünümde görev bulunmuyor. Yukarıdan yeni görev ekleyebilirsin.'}</div>`;
+          return;
+        }
+
+        if (state.view === 'kanban' && !isTrash) {
+          const cols = [
+            { id: 'todo', label: 'Yapılacak' },
+            { id: 'in_progress', label: 'Devam Ediyor' },
+            { id: 'done', label: 'Tamamlandı' }
+          ];
+          container.innerHTML = `<div class="kanban-grid">${cols.map(col => {
+            const items = tasks.filter(t => (t.status || (t.completed ? 'done' : 'todo')) === col.id);
+            return `
+              <div class="kanban-col">
+                <div class="kanban-head"><span>${col.label}</span><span>${items.length}</span></div>
+                ${items.map(t => taskCardHTML(t, true)).join('')}
+              </div>
+            `;
+          }).join('')}</div>`;
+        } else {
+          container.innerHTML = `<div class="task-list">${tasks.map(t => taskCardHTML(t, false)).join('')}</div>`;
+        }
+        bindTaskEvents(container);
+      }
+
+      function openDetail(taskId) {
+        selectedTaskId = taskId;
+        document.getElementById('detailPanel').classList.add('open');
+        renderDetail();
+        renderMain();
+      }
+
+      function closeDetail() {
+        selectedTaskId = null;
+        document.getElementById('detailPanel').classList.remove('open');
+        renderMain();
+      }
+
+      function renderDetail() {
+        const t = state.tasks.find(x => x.id === selectedTaskId);
+        if (!t) return;
+        document.getElementById('detailCreatedInfo').textContent = `Oluşturuldu: ${t.createdAt || ''}`;
+        const body = document.getElementById('detailBody');
+        body.innerHTML = `
+          <div class="field">
+            <label>Görev Başlığı</label>
+            <input id="dTitle" type="text" value="${esc(t.title)}" />
+          </div>
+          <div class="field">
+            <label>Durum</label>
+            <select id="dStatus">
+              <option value="todo" ${t.status === 'todo' ? 'selected' : ''}>Yapılacak</option>
+              <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>Devam Ediyor</option>
+              <option value="done" ${t.status === 'done' ? 'selected' : ''}>Tamamlandı</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Son Tarih</label>
+            <input id="dDate" type="date" value="${esc(t.dueDate)}" />
+            <div class="quick-dates">
+              <button type="button" class="btn btn-soft" data-qd="0">Bugün</button>
+              <button type="button" class="btn btn-soft" data-qd="1">Yarın</button>
+              <button type="button" class="btn btn-soft" data-qd="7">Haftaya</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Hatırlatıcı Saati</label>
+            <input id="dTime" type="time" value="${esc(t.reminderTime)}" />
+          </div>
+          <div class="field">
+            <label>Öncelik</label>
+            <select id="dPriority">
+              <option value="none" ${t.priority === 'none' ? 'selected' : ''}>Yok</option>
+              <option value="low" ${t.priority === 'low' ? 'selected' : ''}>Düşük</option>
+              <option value="medium" ${t.priority === 'medium' ? 'selected' : ''}>Orta</option>
+              <option value="high" ${t.priority === 'high' ? 'selected' : ''}>Yüksek</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Etiketler (virgülle ayır)</label>
+            <input id="dTags" type="text" value="${esc((t.tags || []).join(', '))}" placeholder="iş, acil, sunum" />
+          </div>
+          <div class="field">
+            <label>Alt Görevler (${(t.subtasks || []).filter(s => s.done).length}/${(t.subtasks || []).length})</label>
+            <div id="dSubtasks">
+              ${(t.subtasks || []).map(s => `
+                <div class="subtask-row">
+                  <input type="checkbox" ${s.done ? 'checked' : ''} data-sub-toggle="${s.id}" />
+                  <span class="${s.done ? 'done' : ''}">${esc(s.title)}</span>
+                  <button type="button" class="del-list-btn" data-sub-del="${s.id}">✕</button>
+                </div>
+              `).join('')}
+            </div>
+            <form id="dSubForm" style="display:flex;gap:6px;margin-top:6px;">
+              <input id="dSubInput" type="text" placeholder="Alt görev ekle..." />
+              <button type="submit" class="btn btn-primary">+</button>
+            </form>
+          </div>
+          <div class="field">
+            <label>Notlar</label>
+            <textarea id="dNotes" rows="4" placeholder="Detaylı not yaz...">${esc(t.notes)}</textarea>
+          </div>
+        `;
+
+        document.getElementById('dTitle').oninput = (e) => { t.title = e.target.value; safeSave(); renderMain(); };
+        document.getElementById('dStatus').onchange = (e) => {
+          t.status = e.target.value;
+          t.completed = (t.status === 'done');
+          if (t.completed) playDing();
+          safeSave(); render();
+        };
+        document.getElementById('dDate').onchange = (e) => { t.dueDate = e.target.value; safeSave(); render(); };
+        body.querySelectorAll('[data-qd]').forEach(btn => {
+          btn.onclick = () => {
+            t.dueDate = dateOffset(Number(btn.dataset.qd));
+            safeSave(); renderDetail(); render();
+          };
+        });
+        document.getElementById('dTime').onchange = (e) => { t.reminderTime = e.target.value; safeSave(); renderMain(); };
+        document.getElementById('dPriority').onchange = (e) => { t.priority = e.target.value; safeSave(); renderMain(); };
+        document.getElementById('dTags').oninput = (e) => {
+          t.tags = e.target.value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+          safeSave(); renderMain();
+        };
+        document.getElementById('dNotes').oninput = (e) => { t.notes = e.target.value; safeSave(); };
+
+        body.querySelectorAll('[data-sub-toggle]').forEach(cb => {
+          cb.onchange = () => {
+            const s = t.subtasks.find(x => x.id === cb.dataset.subToggle);
+            if (s) { s.done = cb.checked; safeSave(); renderDetail(); renderMain(); }
+          };
+        });
+        body.querySelectorAll('[data-sub-del]').forEach(btn => {
+          btn.onclick = () => {
+            t.subtasks = t.subtasks.filter(x => x.id !== btn.dataset.subDel);
+            safeSave(); renderDetail(); renderMain();
+          };
+        });
+        document.getElementById('dSubForm').onsubmit = (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('dSubInput');
+          const val = inp.value.trim();
+          if (!val) return;
+          t.subtasks = t.subtasks || [];
+          t.subtasks.push({ id: 's_' + Date.now(), title: val, done: false });
+          safeSave(); renderDetail(); renderMain();
+        };
+      }
+
+      function render() {
+        renderSidebar();
+        renderMain();
+      }
+
+      function closeMobileSidebar() {
+        document.getElementById('sidebar').classList.remove('open');
+      }
+
+      function updatePomodoroDisplay() {
+        const m = String(Math.floor(pomodoroSec / 60)).padStart(2, '0');
+        const s = String(pomodoroSec % 60).padStart(2, '0');
+        document.getElementById('pomodoroDisplay').textContent = `${m}:${s}`;
+        document.getElementById('pomodoroBtn').textContent = `⏱ ${m}:${s}`;
+      }
+
+      function exportJSON() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wundernote-yedek-${dateOffset(0)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON yedeği indirildi');
+      }
+
+      // Event Listeners
+      document.getElementById('addTaskForm').onsubmit = (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('newTaskInput');
+        const raw = inp.value.trim();
+        if (!raw) return;
+        const parsed = parseNaturalTask(raw);
+        const isSmart = ['inbox', 'today', 'starred', 'overdue', 'all', 'notes', 'trash'].includes(state.activeList);
+        state.tasks.unshift({
+          id: 't_' + Date.now(),
+          title: parsed.title,
+          listId: isSmart ? 'inbox' : state.activeList,
+          status: 'todo',
+          completed: false,
+          starred: state.activeList === 'starred',
+          deleted: false,
+          dueDate: parsed.dueDate,
+          reminderTime: parsed.reminderTime,
+          priority: parsed.priority,
+          tags: parsed.tags,
+          notes: '',
+          subtasks: [],
+          createdAt: dateOffset(0)
+        });
+        inp.value = '';
+        safeSave();
+        showToast('Görev eklendi');
+        render();
+      };
+
+      document.getElementById('addListForm').onsubmit = (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('newListInput');
+        const name = inp.value.trim();
+        if (!name) return;
+        const id = 'list_' + Date.now();
+        state.customLists.push({ id, name });
+        state.activeList = id;
+        inp.value = '';
+        safeSave();
+        showToast(`"${name}" listesi oluşturuldu`);
+        render();
+      };
+
+      document.getElementById('searchInput').oninput = (e) => {
+        searchQuery = e.target.value;
+        renderMain();
+      };
+
+      document.getElementById('viewListBtn').onclick = () => { state.view = 'list'; safeSave(); renderMain(); };
+      document.getElementById('viewKanbanBtn').onclick = () => { state.view = 'kanban'; safeSave(); renderMain(); };
+      document.getElementById('soundBtn').onclick = () => {
+        state.sound = !state.sound;
+        safeSave();
+        renderMain();
+        showToast(state.sound ? 'Ses açıldı' : 'Ses kapatıldı');
+      };
+
+      document.querySelectorAll('[data-filter]').forEach(ch => {
+        ch.onclick = () => { state.filter = ch.dataset.filter; safeSave(); renderMain(); };
+      });
+      document.getElementById('toggleCompletedChip').onclick = () => {
+        state.showCompleted = !state.showCompleted;
+        safeSave();
+        renderMain();
+      };
+
+      document.getElementById('mobileMenuBtn').onclick = () => {
+        document.getElementById('sidebar').classList.toggle('open');
+      };
+      document.getElementById('closeDetailBtn').onclick = closeDetail;
+      document.getElementById('moveToTrashBtn').onclick = () => {
+        const t = state.tasks.find(x => x.id === selectedTaskId);
+        if (t) { t.deleted = true; safeSave(); showToast('Çöp kutusuna taşındı'); }
+        closeDetail();
+        render();
+      };
+
+      document.getElementById('exportBtn').onclick = exportJSON;
+      document.getElementById('importInput').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (Array.isArray(data.tasks)) {
+              state = { ...getDefaultState(), ...data };
+              safeSave();
+              applyTheme();
+              render();
+              showToast('Yedek içe aktarıldı');
+            } else {
+              showToast('Geçersiz yedek dosyası');
+            }
+          } catch (err) {
+            showToast('Dosya okunamadı');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      // Pomodoro
+      document.getElementById('pomodoroBtn').onclick = () => document.getElementById('pomodoroModal').classList.add('open');
+      document.getElementById('closePomodoroBtn').onclick = () => document.getElementById('pomodoroModal').classList.remove('open');
+      document.getElementById('pomodoroStartBtn').onclick = () => {
+        const btn = document.getElementById('pomodoroStartBtn');
+        if (pomodoroTimer) {
+          clearInterval(pomodoroTimer);
+          pomodoroTimer = null;
+          btn.textContent = 'Devam Et';
+          return;
+        }
+        btn.textContent = 'Duraklat';
+        pomodoroTimer = setInterval(() => {
+          pomodoroSec--;
+          updatePomodoroDisplay();
+          if (pomodoroSec <= 0) {
+            clearInterval(pomodoroTimer);
+            pomodoroTimer = null;
+            pomodoroSec = 25 * 60;
+            btn.textContent = 'Başlat';
+            updatePomodoroDisplay();
+            playDing();
+            showToast('Pomodoro tamamlandı!');
+          }
+        }, 1000);
+      };
+      document.getElementById('pomodoroResetBtn').onclick = () => {
+        clearInterval(pomodoroTimer);
+        pomodoroTimer = null;
+        pomodoroSec = 25 * 60;
+        document.getElementById('pomodoroStartBtn').textContent = 'Başlat';
+        updatePomodoroDisplay();
+      };
+
+      // Komut Paleti
+      document.getElementById('cmdBtn').onclick = () => document.getElementById('cmdModal').classList.add('open');
+      document.getElementById('closeCmdBtn').onclick = () => document.getElementById('cmdModal').classList.remove('open');
+      document.querySelectorAll('[data-cmd]').forEach(btn => {
+        btn.onclick = () => {
+          const cmd = btn.dataset.cmd;
+          document.getElementById('cmdModal').classList.remove('open');
+          if (cmd === 'view-list') { state.view = 'list'; safeSave(); renderMain(); }
+          if (cmd === 'view-kanban') { state.view = 'kanban'; safeSave(); renderMain(); }
+          if (cmd === 'open-pomodoro') document.getElementById('pomodoroModal').classList.add('open');
+          if (cmd === 'go-notes') { state.activeList = 'notes'; safeSave(); render(); }
+          if (cmd === 'go-today') { state.activeList = 'today'; safeSave(); render(); }
+          if (cmd === 'toggle-sound') { state.sound = !state.sound; safeSave(); renderMain(); }
+          if (cmd === 'export-json') exportJSON();
+        };
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+        if (e.key === '/' && !typing) {
+          e.preventDefault();
+          document.getElementById('cmdModal').classList.add('open');
+        }
+        if (e.key === 'Escape') {
+          document.getElementById('pomodoroModal').classList.remove('open');
+          document.getElementById('cmdModal').classList.remove('open');
+          closeDetail();
+        }
+      });
+
+      initThemes();
+      updatePomodoroDisplay();
+      render();
+    })();
+  </script>
+</body>
+</html>
