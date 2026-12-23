@@ -38,18 +38,11 @@ if "WunderNoteWidgetProvider" not in text:
     text = text.replace("</application>", receiver + "    </application>", 1)
     manifest.write_text(text, encoding="utf-8")
 
-# --- MainActivity.java: JS -> widget koprusu ekle ---
-activity = java_dir / "MainActivity.java"
-text = activity.read_text(encoding="utf-8")
-if "AndroidWidget" not in text:
-    imports = (
-        "import android.content.Context;\n"
-        "import android.webkit.JavascriptInterface;\n"
-    )
-    if "import android.webkit.JavascriptInterface;" not in text:
-        text = text.replace("import com.getcapacitor.BridgeActivity;",
-                            "import com.getcapacitor.BridgeActivity;\n" + imports, 1)
-    bridge_code = """
+# --- MainActivity: JS -> widget koprusu ekle (Java veya Kotlin sablonu) ---
+java_activity = java_dir / "MainActivity.java"
+kotlin_activity = java_dir / "MainActivity.kt"
+
+java_bridge = """
         try {
             final Context widgetContext = getApplicationContext();
             if (getBridge() != null && getBridge().getWebView() != null) {
@@ -63,10 +56,77 @@ if "AndroidWidget" not in text:
         } catch (Exception ignored) {
         }
 """
-    anchor = "super.onCreate(savedInstanceState);"
-    if anchor not in text:
-        sys.exit("MainActivity.java icinde super.onCreate bulunamadi")
-    text = text.replace(anchor, anchor + bridge_code, 1)
-    activity.write_text(text, encoding="utf-8")
+
+kotlin_bridge = """
+        try {
+            val widgetContext = applicationContext
+            val webView = bridge?.webView
+            webView?.addJavascriptInterface(object : Any() {
+                @JavascriptInterface
+                fun syncToday(json: String) {
+                    WunderNoteWidgetProvider.saveAndUpdate(widgetContext, json)
+                }
+            }, "AndroidWidget")
+        } catch (ignored: Exception) {
+        }
+"""
+
+def add_imports(text, imports):
+    if "import android.webkit.JavascriptInterface" in text:
+        return text
+    anchor = "import com.getcapacitor.BridgeActivity"
+    if anchor in text:
+        lines = text.splitlines(True)
+        for i, line in enumerate(lines):
+            if line.startswith(anchor):
+                lines.insert(i + 1, imports)
+                return "".join(lines)
+    return imports + text
+
+def insert_before_last_brace(text, code):
+    stripped = text.rstrip()
+    idx = stripped.rfind("}")
+    if idx < 0:
+        sys.exit("MainActivity icinde sinif govdesi bulunamadi")
+    return stripped[:idx] + code + "\n}\n"
+
+if kotlin_activity.exists() and not java_activity.exists():
+    text = kotlin_activity.read_text(encoding="utf-8")
+    print("Kotlin MainActivity sablonu kullaniliyor")
+    if "AndroidWidget" not in text:
+        text = add_imports(text, "import android.content.Context\nimport android.webkit.JavascriptInterface\n")
+        anchor = "super.onCreate(savedInstanceState)"
+        if anchor in text:
+            text = text.replace(anchor, anchor + kotlin_bridge, 1)
+        else:
+            method = """
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+""" + kotlin_bridge + """
+    }
+"""
+            text = insert_before_last_brace(text, method)
+        kotlin_activity.write_text(text, encoding="utf-8")
+else:
+    text = java_activity.read_text(encoding="utf-8")
+    print("Java MainActivity sablonu kullaniliyor")
+    if "AndroidWidget" not in text:
+        text = add_imports(text, "import android.content.Context;\nimport android.webkit.JavascriptInterface;\n")
+        anchor = "super.onCreate(savedInstanceState);"
+        if anchor in text:
+            text = text.replace(anchor, anchor + java_bridge, 1)
+        else:
+            # Yeni sablon onCreate'i override etmiyor: metodu sinifin sonuna ekle
+            method = """
+    @Override
+    protected void onCreate(android.os.Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+""" + java_bridge + """
+    }
+"""
+            text = insert_before_last_brace(text, method)
+        java_activity.write_text(text, encoding="utf-8")
+    print("--- MainActivity (yamalanmis) ---")
+    print(java_activity.read_text(encoding="utf-8"))
 
 print("WunderNote widget basariyla eklendi")
