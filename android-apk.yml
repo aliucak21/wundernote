@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      # 1. Repository'yu checkout et
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. Node.js'yı ayarla (Capacitor için)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # 3. Bağımlılıkları yükle
+      - name: Install dependencies
+        run: |
+          npm install
+
+      # 4. Android SDK'yı ayarla
+      - name: Setup Android SDK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          setup-sdk: true
+
+      # 5. Capacitor'i Android'e ekle (yoksa oluştur)
+      - name: Setup Capacitor Android
+        run: |
+          npx cap add android || true
+          ls android/ || npm install -g @capacitor/cli @capacitor/core
+
+      # 6. HTML dosyasını kopyala (public klasörüne)
+      - name: Copy HTML file
+        run: |
+          mkdir -p public
+          cp wundernote_modern_g_rev_ve_not_uyg.html public/index.html
+
+      # 7. Android'i build et
+      - name: Build APK
+        run: |
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          
+      # 8. APK'yı artifact olarak kaydet
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wundernote-apk
+          path: android/app/build/outputs/apk/debug/*.apk
