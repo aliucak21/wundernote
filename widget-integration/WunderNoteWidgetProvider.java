@@ -89,10 +89,10 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
 
             RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_row);
             row.setTextViewText(R.id.widget_row_circle, done ? "✓" : "○");
-            row.setTextViewTextColor(R.id.widget_row_circle,
+            row.setInt(R.id.widget_row_circle, "setTextColor",
                     done ? 0xFF16A34A : 0xFF0E7CC4);
             row.setTextViewText(R.id.widget_row_title, title);
-            row.setTextViewTextColor(R.id.widget_row_title,
+            row.setInt(R.id.widget_row_title, "setTextColor",
                     done ? 0xFF94A3B8 : 0xFF1E293B);
             if (done) {
                 row.setInt(R.id.widget_row_title, "setPaintFlags",
@@ -106,7 +106,7 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
             RemoteViews more = new RemoteViews(context.getPackageName(), R.layout.widget_row);
             more.setTextViewText(R.id.widget_row_circle, "…");
             more.setTextViewText(R.id.widget_row_title, "+" + (total - shown) + " gorev daha");
-            more.setTextViewTextColor(R.id.widget_row_title, 0xFF64748B);
+            more.setInt(R.id.widget_row_title, "setTextColor", 0xFF64748B);
             more.setTextViewText(R.id.widget_row_time, "");
             views.addView(R.id.widget_rows, more);
         }
