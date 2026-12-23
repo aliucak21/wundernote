@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Paint;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -37,10 +38,10 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today);
 
-            String dateText = new SimpleDateFormat("d MMMM EEEE", new Locale("tr", "TR"))
+            String dateText = new SimpleDateFormat("d MMM EEEE", new Locale("tr", "TR"))
                     .format(new Date());
             views.setTextViewText(R.id.widget_date, dateText);
-            views.setTextViewText(R.id.widget_tasks, buildTaskText(context));
+            fillTaskRows(context, views);
 
             Intent intent = new Intent(context, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -53,28 +54,61 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private String buildTaskText(Context context) {
+    private void fillTaskRows(Context context, RemoteViews views) {
+        views.removeAllViews(R.id.widget_rows);
         String json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(KEY, "[]");
-        StringBuilder sb = new StringBuilder();
+        JSONArray arr;
         try {
-            JSONArray arr = new JSONArray(json);
-            if (arr.length() == 0) {
-                return "Bugunun gorevi yok";
-            }
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject obj = arr.optJSONObject(i);
-                if (obj == null) continue;
-                boolean done = obj.optBoolean("completed", false);
-                String title = obj.optString("title", "");
-                String time = obj.optString("time", "");
-                if (title.length() == 0) continue;
-                if (sb.length() > 0) sb.append("\n");
-                sb.append(done ? "[x] " : "[ ] ").append(title);
-                if (!time.isEmpty()) sb.append("  ").append(time);
-            }
+            arr = new JSONArray(json);
         } catch (Exception ignored) {
+            arr = new JSONArray();
         }
-        return sb.length() == 0 ? "Bugunun gorevi yok" : sb.toString();
+
+        int total = arr.length();
+        views.setTextViewText(R.id.widget_title,
+                total == 0 ? "Bugün" : "Bugün • " + total + " görev");
+
+        if (total == 0) {
+            RemoteViews empty = new RemoteViews(context.getPackageName(), R.layout.widget_row);
+            empty.setTextViewText(R.id.widget_row_circle, "○");
+            empty.setTextViewText(R.id.widget_row_title, "Bugünün gorevi yok");
+            empty.setTextViewText(R.id.widget_row_time, "");
+            views.addView(R.id.widget_rows, empty);
+            return;
+        }
+
+        int shown = Math.min(total, 6);
+        for (int i = 0; i < shown; i++) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) continue;
+            boolean done = obj.optBoolean("completed", false);
+            String title = obj.optString("title", "");
+            String time = obj.optString("time", "");
+            if (title.length() == 0) continue;
+
+            RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_row);
+            row.setTextViewText(R.id.widget_row_circle, done ? "✓" : "○");
+            row.setTextViewTextColor(R.id.widget_row_circle,
+                    done ? 0xFF16A34A : 0xFF0E7CC4);
+            row.setTextViewText(R.id.widget_row_title, title);
+            row.setTextViewTextColor(R.id.widget_row_title,
+                    done ? 0xFF94A3B8 : 0xFF1E293B);
+            if (done) {
+                row.setInt(R.id.widget_row_title, "setPaintFlags",
+                        Paint.STRIKE_THRU_TEXT_FLAG | Paint.ANTI_ALIAS_FLAG);
+            }
+            row.setTextViewText(R.id.widget_row_time, time);
+            views.addView(R.id.widget_rows, row);
+        }
+
+        if (total > shown) {
+            RemoteViews more = new RemoteViews(context.getPackageName(), R.layout.widget_row);
+            more.setTextViewText(R.id.widget_row_circle, "…");
+            more.setTextViewText(R.id.widget_row_title, "+" + (total - shown) + " gorev daha");
+            more.setTextViewTextColor(R.id.widget_row_title, 0xFF64748B);
+            more.setTextViewText(R.id.widget_row_time, "");
+            views.addView(R.id.widget_rows, more);
+        }
     }
 }
