@@ -1,17 +1,15 @@
 {
   "name": "wundernote",
   "version": "1.0.0",
-  "description": "WonderNote - Modern Görev ve Not Uygulaması",
-  "main": "index.js",
+  "description": "WunderNote - Modern Gorev ve Not Uygulamasi",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "sync": "npx cap sync android"
   },
-  "keywords": [
-    "wundernote",
-    "productivity",
-    "notes",
-    "tasks"
-  ],
-  "author": "",
-  "license": "MIT"
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
 }
