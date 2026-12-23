@@ -647,75 +647,9 @@
           activeList: 'inbox',
           filter: 'all',
           showCompleted: true,
-          customLists: [
-            { id: 'list-is', name: 'İş' },
-            { id: 'list-ev', name: 'Ev' }
-          ],
-          tasks: [
-            {
-              id: 't1',
-              title: 'Haftalık proje sunumunu hazırla',
-              listId: 'list-is',
-              status: 'in_progress',
-              completed: false,
-              starred: true,
-              deleted: false,
-              dueDate: todayStr,
-              reminderTime: '14:30',
-              priority: 'high',
-              tags: ['iş', 'sunum'],
-              notes: 'İlk 5 slaytta özet rakamları ve takvimi vurgula.',
-              subtasks: [
-                { id: 's1', title: 'Verileri topla', done: true },
-                { id: 's2', title: 'Grafikleri güncelle', done: true },
-                { id: 's3', title: 'Son prova yap', done: false }
-              ],
-              createdAt: todayStr
-            },
-            {
-              id: 't2',
-              title: 'Market alışverişini tamamla',
-              listId: 'list-ev',
-              status: 'todo',
-              completed: false,
-              starred: false,
-              deleted: false,
-              dueDate: todayStr,
-              reminderTime: '18:00',
-              priority: 'medium',
-              tags: ['ev', 'alışveriş'],
-              notes: 'Süt, yumurta, ekmek ve kahve alınacak.',
-              subtasks: [
-                { id: 's4', title: 'Alışveriş listesini kontrol et', done: true },
-                { id: 's5', title: 'Bez çanta al', done: false }
-              ],
-              createdAt: todayStr
-            },
-            {
-              id: 't3',
-              title: 'Elektrik faturasını kontrol et',
-              listId: 'inbox',
-              status: 'todo',
-              completed: false,
-              starred: false,
-              deleted: false,
-              dueDate: yesterdayStr,
-              reminderTime: '',
-              priority: 'low',
-              tags: ['fatura'],
-              notes: 'Otomatik ödeme talimatını gözden geçir.',
-              subtasks: [],
-              createdAt: yesterdayStr
-            }
-          ],
-          notes: [
-            {
-              id: 'n1',
-              title: 'WunderNote Hızlı İpuçları',
-              body: 'Görev ekleme çubuğuna "yarın 15:00 Rapor !yüksek #iş" yazarak tarih, saat, öncelik ve etiketi tek seferde tanımlayabilirsin.',
-              updatedAt: todayStr
-            }
-          ]
+          customLists: [],
+          tasks: [],
+          notes: []
         };
       }
 
@@ -746,8 +680,44 @@
         const today = dateOffset(0);
         const items = state.tasks
           .filter(t => !t.deleted && t.dueDate === today)
-          .map(t => ({ title: t.title || '', completed: !!t.completed, time: t.reminderTime || '' }));
+          .map(t => ({ id: t.id || '', title: t.title || '', completed: !!t.completed, time: t.reminderTime || '' }));
         window.AndroidWidget.syncToday(JSON.stringify(items));
+        // Saatli gorevler icin native bildirim zamanlayicisini guncelle
+        if (typeof window.AndroidWidget.syncAlarms === 'function') {
+          const alarms = state.tasks
+            .filter(t => !t.deleted && !t.completed && t.dueDate && t.dueDate >= today && t.reminderTime)
+            .map(t => ({ id: t.id || '', title: t.title || '', date: t.dueDate, time: t.reminderTime }));
+          window.AndroidWidget.syncAlarms(JSON.stringify(alarms));
+        }
+      }
+
+      // Widget uzerinde tamamlanan gorevleri uygulamaya geri alir. Degisiklik varsa true doner.
+      function pullWidgetState() {
+        if (!window.AndroidWidget || typeof window.AndroidWidget.getToday !== 'function') return false;
+        if (!state || !Array.isArray(state.tasks)) return false;
+        let arr;
+        try { arr = JSON.parse(window.AndroidWidget.getToday() || '[]'); } catch (err) { return false; }
+        if (!Array.isArray(arr)) return false;
+        const today = dateOffset(0);
+        const used = new Set();
+        let changed = false;
+        arr.forEach(item => {
+          const idx = state.tasks.findIndex((t, i) => {
+            if (used.has(i) || t.deleted || t.dueDate !== today) return false;
+            if (item.id) return t.id === item.id;
+            return t.title === item.title && (t.reminderTime || '') === (item.time || '');
+          });
+          if (idx < 0) return;
+          used.add(idx);
+          const t = state.tasks[idx];
+          const done = !!item.completed;
+          if (t.completed !== done) {
+            t.completed = done;
+            t.status = done ? 'done' : 'todo';
+            changed = true;
+          }
+        });
+        return changed;
       }
 
       let state = safeLoad();
@@ -1512,6 +1482,10 @@
 
       initThemes();
       updatePomodoroDisplay();
+      try { if (pullWidgetState()) safeSave(); } catch (err) {}
+      window.addEventListener('focus', () => {
+        try { if (pullWidgetState()) { safeSave(); render(); } } catch (err) {}
+      });
       render();
     })();
   </script>

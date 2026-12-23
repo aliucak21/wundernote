@@ -14,7 +14,8 @@ if not android_app.exists():
     sys.exit(f"Android projesi bulunamadi: {android_app}")
 
 java_dir.mkdir(parents=True, exist_ok=True)
-shutil.copy(integration / "WunderNoteWidgetProvider.java", java_dir)
+for java_file in sorted(integration.glob("*.java")):
+    shutil.copy(java_file, java_dir)
 for sub in ("layout", "drawable", "xml"):
     src = integration / "res" / sub
     dst = res_dir / sub
@@ -22,15 +23,32 @@ for sub in ("layout", "drawable", "xml"):
     for f in src.iterdir():
         shutil.copy(f, dst / f.name)
 
-# --- AndroidManifest.xml: receiver ekle ---
+# --- AndroidManifest.xml: izinler + receiver'lar ekle ---
 manifest = android_app / "AndroidManifest.xml"
 text = manifest.read_text(encoding="utf-8")
+if "android.permission.SCHEDULE_EXACT_ALARM" not in text:
+    permissions = (
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+        '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
+        '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+    )
+    if "<application" in text:
+        text = text.replace("<application", permissions + "<application", 1)
+        manifest.write_text(text, encoding="utf-8")
 if "WunderNoteWidgetProvider" not in text:
+    text = manifest.read_text(encoding="utf-8")
     receiver = """        <receiver android:name=".WunderNoteWidgetProvider" android:exported="true" android:label="Bugun Gorevleri">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aliucak21.wundernote.TOGGLE_TASK" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wundernote_widget_info" />
+        </receiver>
+        <receiver android:name=".WunderNoteAlarmReceiver" android:exported="false" />
+        <receiver android:name=".WunderNoteBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
         </receiver>
 """
     if "</application>" not in text:
@@ -44,12 +62,28 @@ kotlin_activity = java_dir / "MainActivity.kt"
 
 java_bridge = """
         try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 123);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
             final Context widgetContext = getApplicationContext();
             if (getBridge() != null && getBridge().getWebView() != null) {
                 getBridge().getWebView().addJavascriptInterface(new Object() {
                     @JavascriptInterface
                     public void syncToday(String json) {
                         WunderNoteWidgetProvider.saveAndUpdate(widgetContext, json);
+                    }
+                    @JavascriptInterface
+                    public void syncAlarms(String json) {
+                        WunderNoteAlarmScheduler.scheduleAll(widgetContext, json);
+                    }
+                    @JavascriptInterface
+                    public String getToday() {
+                        return widgetContext.getSharedPreferences(
+                                WunderNoteWidgetProvider.PREFS, Context.MODE_PRIVATE)
+                                .getString(WunderNoteWidgetProvider.KEY, "[]");
                     }
                 }, "AndroidWidget");
             }
@@ -59,12 +93,28 @@ java_bridge = """
 
 kotlin_bridge = """
         try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 123)
+            }
+        } catch (ignored: Exception) {
+        }
+        try {
             val widgetContext = applicationContext
             val webView = bridge?.webView
             webView?.addJavascriptInterface(object : Any() {
                 @JavascriptInterface
                 fun syncToday(json: String) {
                     WunderNoteWidgetProvider.saveAndUpdate(widgetContext, json)
+                }
+                @JavascriptInterface
+                fun syncAlarms(json: String) {
+                    WunderNoteAlarmScheduler.scheduleAll(widgetContext, json)
+                }
+                @JavascriptInterface
+                fun getToday(): String {
+                    return widgetContext.getSharedPreferences(
+                        WunderNoteWidgetProvider.PREFS, Context.MODE_PRIVATE)
+                        .getString(WunderNoteWidgetProvider.KEY, "[]") ?: "[]"
                 }
             }, "AndroidWidget")
         } catch (ignored: Exception) {
