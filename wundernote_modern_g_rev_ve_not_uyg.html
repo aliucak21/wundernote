@@ -564,9 +564,6 @@
           <h1 id="currentListTitle">Gelen Kutusu</h1>
         </div>
         <div class="topbar-actions">
-          <button id="viewListBtn" class="glass-btn active" type="button">Liste</button>
-          <button id="viewKanbanBtn" class="glass-btn" type="button">Kanban</button>
-          <button id="pomodoroBtn" class="glass-btn" type="button">⏱ 25:00</button>
           <button id="cmdBtn" class="glass-btn" type="button" title="Komut Paleti (/)">⌘ /</button>
           <button id="soundBtn" class="glass-btn" type="button" title="Tamamlama Sesi">🔊</button>
           <button id="darkBtn" class="glass-btn" type="button" title="Koyu Tema">🌙</button>
@@ -587,6 +584,7 @@
           <button type="button" class="chip" data-filter="high">Yüksek Öncelik</button>
           <button type="button" class="chip" data-filter="today">Bugün</button>
           <button type="button" id="toggleCompletedChip" class="chip">Tamamlananları Gizle</button>
+          <span id="taskSummary" style="margin-left:auto;color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.35);"></span>
         </div>
 
         <!-- İçerik Konteyneri -->
@@ -608,21 +606,6 @@
     </div>
   </aside>
 
-  <!-- Pomodoro Modalı -->
-  <div id="pomodoroModal" class="modal-backdrop">
-    <div class="modal">
-      <h2>
-        <span>⏱ Odak Zamanlayıcısı (Pomodoro)</span>
-        <button id="closePomodoroBtn" type="button" class="btn btn-soft">✕</button>
-      </h2>
-      <div id="pomodoroDisplay" class="timer-display">25:00</div>
-      <div style="display:flex;gap:8px;justify-content:center;">
-        <button id="pomodoroStartBtn" type="button" class="btn btn-primary">Başlat</button>
-        <button id="pomodoroResetBtn" type="button" class="btn btn-soft">Sıfırla</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Komut Paleti Modalı -->
   <div id="cmdModal" class="modal-backdrop">
     <div class="modal">
@@ -631,9 +614,6 @@
         <button id="closeCmdBtn" type="button" class="btn btn-soft">✕</button>
       </h2>
       <div style="display:flex;flex-direction:column;gap:6px;">
-        <button type="button" class="cmd-item" data-cmd="view-list">📋 Liste görünümüne geç</button>
-        <button type="button" class="cmd-item" data-cmd="view-kanban">🗂 Kanban görünümüne geç</button>
-        <button type="button" class="cmd-item" data-cmd="open-pomodoro">⏱ Pomodoro zamanlayıcısını aç (25:00)</button>
         <button type="button" class="cmd-item" data-cmd="go-notes">📝 Hızlı Notlar panosuna git</button>
         <button type="button" class="cmd-item" data-cmd="go-today">☀️ Bugün listesine git</button>
         <button type="button" class="cmd-item" data-cmd="toggle-sound">🔊 Tamamlama sesini aç / kapat</button>
@@ -726,8 +706,15 @@
         if (typeof state === 'undefined' || !state || !Array.isArray(state.tasks)) return;
         const today = dateOffset(0);
         const items = state.tasks
-          .filter(t => !t.deleted && t.dueDate === today)
-          .map(t => ({ id: t.id || '', title: t.title || '', completed: !!t.completed, time: t.reminderTime || '' }));
+          .filter(t => !t.deleted && !t.completed)
+          .sort((a, b) => {
+            if (!!b.starred !== !!a.starred) return b.starred ? 1 : -1;
+            const da = a.dueDate || '9999-12-31', db = b.dueDate || '9999-12-31';
+            if (da !== db) return da < db ? -1 : 1;
+            const ta = a.reminderTime || '99:99', tb = b.reminderTime || '99:99';
+            return ta < tb ? -1 : (ta > tb ? 1 : 0);
+          })
+          .map(t => ({ id: t.id || '', title: t.title || '', completed: false, time: t.reminderTime || t.dueDate || '' }));
         window.AndroidWidget.syncToday(JSON.stringify(items));
         // Saatli gorevler icin native bildirim zamanlayicisini guncelle
         if (typeof window.AndroidWidget.syncAlarms === 'function') {
@@ -751,7 +738,7 @@
         let changed = false;
         arr.forEach(item => {
           const idx = state.tasks.findIndex((t, i) => {
-            if (used.has(i) || t.deleted || t.dueDate !== today) return false;
+            if (used.has(i) || t.deleted) return false;
             if (item.id) return t.id === item.id;
             return t.title === item.title && (t.reminderTime || '') === (item.time || '');
           });
@@ -774,8 +761,6 @@
       let searchQuery = '';
       let selectedTaskId = null;
       let editingNoteId = null;
-      let pomodoroSec = 25 * 60;
-      let pomodoroTimer = null;
 
       function esc(str) {
         return String(str || '').replace(/[&<>"']/g, ch => ({
@@ -1032,7 +1017,7 @@
         });
       }
 
-      function taskCardHTML(t, isKanban) {
+      function taskCardHTML(t) {
         const today = dateOffset(0);
         const isOverdue = t.dueDate && t.dueDate < today && !t.completed;
         const isToday = t.dueDate === today;
@@ -1058,16 +1043,10 @@
           </div>
         ` : '';
 
-        const kanbanActions = (!t.deleted && isKanban) ? `
-          <div class="kanban-move">
-            ${t.status !== 'todo' ? `<button type="button" class="move-btn" data-status="${t.id}|todo">Yapılacak</button>` : ''}
-            ${t.status !== 'in_progress' ? `<button type="button" class="move-btn" data-status="${t.id}|in_progress">Devam Ediyor</button>` : ''}
-            ${t.status !== 'done' ? `<button type="button" class="move-btn" data-status="${t.id}|done">Tamamlandı</button>` : ''}
-          </div>
-        ` : '';
+        const pColor = { high: '#dc2626', medium: '#d97706', low: '#0284c7' }[t.priority] || 'transparent';
 
         return `
-          <div class="task-card ${t.completed ? 'completed' : ''} ${selectedTaskId === t.id ? 'selected' : ''}" data-open="${t.id}">
+          <div class="task-card ${t.completed ? 'completed' : ''} ${selectedTaskId === t.id ? 'selected' : ''}" style="border-left:5px solid ${pColor};" data-open="${t.id}">
             ${!t.deleted ? `<button type="button" class="check-btn" data-check="${t.id}" title="Tamamla">${t.completed ? '✓' : ''}</button>` : ''}
             <div class="task-body">
               <div class="task-title">${esc(t.title)}</div>
@@ -1079,7 +1058,6 @@
                 </div>
               ` : ''}
               ${trashActions}
-              ${kanbanActions}
             </div>
             ${!t.deleted ? `<button type="button" class="star-btn ${t.starred ? 'active' : ''}" data-star="${t.id}" title="Yıldızla">${t.starred ? '★' : '☆'}</button>` : ''}
           </div>
@@ -1219,8 +1197,6 @@
         const custom = state.customLists.find(l => l.id === state.activeList);
         document.getElementById('currentListTitle').textContent = smart ? smart.name : (custom ? custom.name : 'Gelen Kutusu');
 
-        document.getElementById('viewListBtn').classList.toggle('active', state.view === 'list');
-        document.getElementById('viewKanbanBtn').classList.toggle('active', state.view === 'kanban');
         document.getElementById('soundBtn').textContent = state.sound ? '🔊' : '🔇';
         document.body.classList.toggle('dark', !!state.dark);
         const darkBtn = document.getElementById('darkBtn');
@@ -1235,6 +1211,12 @@
           ch.classList.toggle('active', ch.dataset.filter === state.filter);
         });
         document.getElementById('toggleCompletedChip').textContent = state.showCompleted ? 'Tamamlananları Gizle' : 'Tamamlananları Göster';
+        const summaryEl = document.getElementById('taskSummary');
+        if (summaryEl && !isNotes && !isTrash) {
+          const openCount = state.tasks.filter(t => !t.deleted && !t.completed).length;
+          const doneCount = state.tasks.filter(t => !t.deleted && t.completed).length;
+          summaryEl.textContent = openCount + ' açık görev' + (doneCount ? ' • ' + doneCount + ' tamamlandı' : '');
+        } else if (summaryEl) { summaryEl.textContent = ''; }
 
         const container = document.getElementById('mainContent');
         if (isNotes) {
@@ -1244,28 +1226,11 @@
 
         const tasks = getFilteredTasks();
         if (!tasks.length) {
-          container.innerHTML = `<div class="empty-state">${isTrash ? 'Çöp kutusu boş.' : 'Bu görünümde görev bulunmuyor. Yukarıdan yeni görev ekleyebilirsin.'}</div>`;
+          container.innerHTML = `<div class="empty-state"><div style="font-size:36px;margin-bottom:8px;">${isTrash ? '🗑️' : '🎉'}</div><div style="font-weight:700;font-size:16px;margin-bottom:4px;">${isTrash ? 'Çöp kutusu boş' : 'Her şey temiz!'}</div><div>${isTrash ? 'Silinen görevler burada görünür.' : 'Bu görünümde görev yok. Yukarıdan ilk görevini ekleyebilirsin.'}</div></div>`;
           return;
         }
 
-        if (state.view === 'kanban' && !isTrash) {
-          const cols = [
-            { id: 'todo', label: 'Yapılacak' },
-            { id: 'in_progress', label: 'Devam Ediyor' },
-            { id: 'done', label: 'Tamamlandı' }
-          ];
-          container.innerHTML = `<div class="kanban-grid">${cols.map(col => {
-            const items = tasks.filter(t => (t.status || (t.completed ? 'done' : 'todo')) === col.id);
-            return `
-              <div class="kanban-col">
-                <div class="kanban-head"><span>${col.label}</span><span>${items.length}</span></div>
-                ${items.map(t => taskCardHTML(t, true)).join('')}
-              </div>
-            `;
-          }).join('')}</div>`;
-        } else {
-          container.innerHTML = `<div class="task-list">${tasks.map(t => taskCardHTML(t, false)).join('')}</div>`;
-        }
+        container.innerHTML = `<div class="task-list">${tasks.map(t => taskCardHTML(t)).join('')}</div>`;
         bindTaskEvents(container);
       }
 
@@ -1415,12 +1380,6 @@
         document.getElementById('sidebar').classList.remove('open');
       }
 
-      function updatePomodoroDisplay() {
-        const m = String(Math.floor(pomodoroSec / 60)).padStart(2, '0');
-        const s = String(pomodoroSec % 60).padStart(2, '0');
-        document.getElementById('pomodoroDisplay').textContent = `${m}:${s}`;
-        document.getElementById('pomodoroBtn').textContent = `⏱ ${m}:${s}`;
-      }
 
       function exportJSON() {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -1483,8 +1442,6 @@
         renderMain();
       };
 
-      document.getElementById('viewListBtn').onclick = () => { state.view = 'list'; safeSave(); renderMain(); };
-      document.getElementById('viewKanbanBtn').onclick = () => { state.view = 'kanban'; safeSave(); renderMain(); };
       document.getElementById('soundBtn').onclick = () => {
         state.sound = !state.sound;
         safeSave();
@@ -1599,40 +1556,6 @@
         e.target.value = '';
       };
 
-      // Pomodoro
-      document.getElementById('pomodoroBtn').onclick = () => document.getElementById('pomodoroModal').classList.add('open');
-      document.getElementById('closePomodoroBtn').onclick = () => document.getElementById('pomodoroModal').classList.remove('open');
-      document.getElementById('pomodoroStartBtn').onclick = () => {
-        const btn = document.getElementById('pomodoroStartBtn');
-        if (pomodoroTimer) {
-          clearInterval(pomodoroTimer);
-          pomodoroTimer = null;
-          btn.textContent = 'Devam Et';
-          return;
-        }
-        btn.textContent = 'Duraklat';
-        pomodoroTimer = setInterval(() => {
-          pomodoroSec--;
-          updatePomodoroDisplay();
-          if (pomodoroSec <= 0) {
-            clearInterval(pomodoroTimer);
-            pomodoroTimer = null;
-            pomodoroSec = 25 * 60;
-            btn.textContent = 'Başlat';
-            updatePomodoroDisplay();
-            playDing();
-            showToast('Pomodoro tamamlandı!');
-          }
-        }, 1000);
-      };
-      document.getElementById('pomodoroResetBtn').onclick = () => {
-        clearInterval(pomodoroTimer);
-        pomodoroTimer = null;
-        pomodoroSec = 25 * 60;
-        document.getElementById('pomodoroStartBtn').textContent = 'Başlat';
-        updatePomodoroDisplay();
-      };
-
       // Komut Paleti
       document.getElementById('cmdBtn').onclick = () => document.getElementById('cmdModal').classList.add('open');
       document.getElementById('closeCmdBtn').onclick = () => document.getElementById('cmdModal').classList.remove('open');
@@ -1640,9 +1563,6 @@
         btn.onclick = () => {
           const cmd = btn.dataset.cmd;
           document.getElementById('cmdModal').classList.remove('open');
-          if (cmd === 'view-list') { state.view = 'list'; safeSave(); renderMain(); }
-          if (cmd === 'view-kanban') { state.view = 'kanban'; safeSave(); renderMain(); }
-          if (cmd === 'open-pomodoro') document.getElementById('pomodoroModal').classList.add('open');
           if (cmd === 'go-notes') { state.activeList = 'notes'; safeSave(); render(); }
           if (cmd === 'go-today') { state.activeList = 'today'; safeSave(); render(); }
           if (cmd === 'toggle-sound') { state.sound = !state.sound; safeSave(); renderMain(); }
@@ -1658,14 +1578,13 @@
           document.getElementById('cmdModal').classList.add('open');
         }
         if (e.key === 'Escape') {
-          document.getElementById('pomodoroModal').classList.remove('open');
           document.getElementById('cmdModal').classList.remove('open');
           closeDetail();
         }
       });
 
+      state.view = 'list';
       initThemes();
-      updatePomodoroDisplay();
       try { if (pullWidgetState()) safeSave(); } catch (err) {}
       window.addEventListener('focus', () => {
         try { if (pullWidgetState()) { safeSave(); render(); } } catch (err) {}

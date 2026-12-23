@@ -104,24 +104,29 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
             arr = new JSONArray();
         }
 
-        int total = arr.length();
+        int total = 0;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null && !o.optBoolean("completed", false)) total++;
+        }
         views.setTextViewText(R.id.widget_title,
-                total == 0 ? "Bugün" : "Bugün • " + total + " görev");
+                total == 0 ? "Tüm Görevler" : "Tüm Görevler • " + total + " görev");
 
         if (total == 0) {
             RemoteViews empty = new RemoteViews(context.getPackageName(), R.layout.widget_row);
             empty.setTextViewText(R.id.widget_row_circle, "○");
-            empty.setTextViewText(R.id.widget_row_title, "Bugünün gorevi yok");
+            empty.setTextViewText(R.id.widget_row_title, "Görevin yok");
             empty.setTextViewText(R.id.widget_row_time, "");
             views.addView(R.id.widget_rows, empty);
             return;
         }
 
-        int shown = Math.min(total, 6);
-        for (int i = 0; i < shown; i++) {
+        int shown = 0;
+        for (int i = 0; i < arr.length() && shown < 12; i++) {
             JSONObject obj = arr.optJSONObject(i);
             if (obj == null) continue;
             boolean done = obj.optBoolean("completed", false);
+            if (done) continue; // Tamamlanan gorevler widget'ta gizlenir
             String title = obj.optString("title", "");
             String time = obj.optString("time", "");
             if (title.length() == 0) continue;
@@ -149,6 +154,7 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
             row.setOnClickPendingIntent(R.id.widget_row_circle, togglePending);
 
             views.addView(R.id.widget_rows, row);
+            shown++;
         }
 
         if (total > shown) {
