@@ -87,6 +87,7 @@ public class WunderNoteWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             views.setOnClickPendingIntent(R.id.widget_root, pending);
             views.setOnClickPendingIntent(R.id.widget_title, pending);
+            views.setOnClickPendingIntent(R.id.widget_add, pending);
 
             manager.updateAppWidget(appWidgetId, views);
         }

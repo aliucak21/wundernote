@@ -465,6 +465,29 @@
       font-weight: 500;
     }
 
+    /* Koyu tema */
+    body.dark {
+      --sidebar-bg: rgba(15, 23, 42, 0.94);
+      --panel-bg: rgba(15, 23, 42, 0.98);
+      --card-bg: rgba(30, 41, 59, 0.95);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+    body.dark .field input, body.dark .field select, body.dark .field textarea,
+    body.dark .note-form input, body.dark .note-form textarea,
+    body.dark .add-list-form input, body.dark .search-box input,
+    body.dark .webdav-box input { background: #1e293b; color: var(--text); }
+    body.dark .modal { background: #1e293b; color: var(--text); }
+    body.dark .badge { background: #334155; color: #cbd5e1; }
+    body.dark .sub-bar { background: #334155; }
+    body.dark .check-btn { background: #1e293b; }
+    body.dark .move-btn { background: #334155; color: #e2e8f0; }
+    body.dark .cmd-item { background: #1e293b; color: var(--text); }
+
+    .webdav-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .webdav-box input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; outline: none; background: #fff; }
+
     @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
       .sidebar {
@@ -517,6 +540,19 @@
             <input id="importInput" type="file" accept=".json,application/json" style="display:none;" />
           </label>
         </div>
+        <details>
+          <summary style="cursor:pointer;font-size:12px;font-weight:600;">☁ Bulut Yedeği (WebDAV)</summary>
+          <div class="webdav-box">
+            <input id="wdUrl" type="url" placeholder="https://ornek.com/yedek/wundernote.json" />
+            <input id="wdUser" type="text" placeholder="Kullanıcı adı" autocomplete="username" />
+            <input id="wdPass" type="password" placeholder="Şifre / uygulama şifresi" autocomplete="current-password" />
+            <div style="display:flex;gap:6px;">
+              <button id="wdUpBtn" type="button" class="btn btn-primary" style="flex:1;">⬆ Buluta Yükle</button>
+              <button id="wdDownBtn" type="button" class="btn btn-soft" style="flex:1;">⬇ Buluttan Al</button>
+            </div>
+            <span id="wdStatus" style="font-size:11px;color:var(--muted);">Kendi WebDAV alanına (Nextcloud vb.) yedekler.</span>
+          </div>
+        </details>
       </div>
     </aside>
 
@@ -533,6 +569,7 @@
           <button id="pomodoroBtn" class="glass-btn" type="button">⏱ 25:00</button>
           <button id="cmdBtn" class="glass-btn" type="button" title="Komut Paleti (/)">⌘ /</button>
           <button id="soundBtn" class="glass-btn" type="button" title="Tamamlama Sesi">🔊</button>
+          <button id="darkBtn" class="glass-btn" type="button" title="Koyu Tema">🌙</button>
           <div id="themeDots" class="theme-dots" title="Tema Seç"></div>
         </div>
       </header>
@@ -643,6 +680,7 @@
         return {
           theme: 'mountain',
           sound: true,
+          dark: false,
           view: 'list',
           activeList: 'inbox',
           filter: 'all',
@@ -671,6 +709,15 @@
           // Kısıtlı iframe ortamlarında sessizce devam et
         }
         try { syncTodayWidget(); } catch (err) {}
+        // Telefondaki Belgeler klasorune otomatik yedek (en fazla 5 saniyede bir)
+        try {
+          const nowMs = Date.now();
+          if (window.AndroidWidget && typeof window.AndroidWidget.syncBackup === 'function'
+              && nowMs - (safeSave._lastBackup || 0) > 5000) {
+            safeSave._lastBackup = nowMs;
+            window.AndroidWidget.syncBackup(JSON.stringify(state));
+          }
+        } catch (err) {}
       }
 
       // Android ana ekran widget'ina bugunun gorevlerini gonderir (sadece APK icinde calisir)
@@ -700,6 +747,7 @@
         if (!Array.isArray(arr)) return false;
         const today = dateOffset(0);
         const used = new Set();
+        const pendingSpawns = [];
         let changed = false;
         arr.forEach(item => {
           const idx = state.tasks.findIndex((t, i) => {
@@ -714,9 +762,11 @@
           if (t.completed !== done) {
             t.completed = done;
             t.status = done ? 'done' : 'todo';
+            if (done) pendingSpawns.push(t);
             changed = true;
           }
         });
+        pendingSpawns.forEach(t => { try { spawnRecurringIfNeeded(t); } catch (err) {} });
         return changed;
       }
 
@@ -790,7 +840,19 @@
         let dueDate = state.activeList === 'today' ? dateOffset(0) : '';
         let reminderTime = '';
         let priority = 'none';
+        let repeat = 'none';
         const tags = [];
+
+        if (/\bher\s+(gün|gun)\b/i.test(text)) {
+          repeat = 'daily';
+          text = text.replace(/\bher\s+(gün|gun)\b/gi, '');
+        } else if (/\bher\s+hafta\b/i.test(text)) {
+          repeat = 'weekly';
+          text = text.replace(/\bher\s+hafta\b/gi, '');
+        } else if (/\bher\s+ay\b/i.test(text)) {
+          repeat = 'monthly';
+          text = text.replace(/\bher\s+ay\b/gi, '');
+        }
 
         if (/\b(bugün|bugun)\b/i.test(text)) {
           dueDate = dateOffset(0);
@@ -828,8 +890,46 @@
           dueDate,
           reminderTime,
           priority,
+          repeat,
           tags
         };
+      }
+
+      function fmtYMD(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function nextRepeatDate(t) {
+        const base = (t.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate)) ? t.dueDate : dateOffset(0);
+        const p = base.split('-').map(Number);
+        const d = new Date(p[0], p[1] - 1, p[2]);
+        if (t.repeat === 'daily') d.setDate(d.getDate() + 1);
+        else if (t.repeat === 'weekly') d.setDate(d.getDate() + 7);
+        else if (t.repeat === 'monthly') d.setMonth(d.getMonth() + 1);
+        else return base;
+        let out = fmtYMD(d);
+        const today = dateOffset(0);
+        while (out <= today) { // Kacirilmis tekrarlari bugune cekme, yarina al
+          if (t.repeat === 'monthly') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (t.repeat === 'weekly' ? 7 : 1));
+          out = fmtYMD(d);
+        }
+        return out;
+      }
+
+      // Gorev tamamlaninca tekrarlayan gorevin bir sonraki kopyasini olusturur
+      function spawnRecurringIfNeeded(t) {
+        if (!t || !t.completed || t.deleted || !t.repeat || t.repeat === 'none') return;
+        const nextDate = nextRepeatDate(t);
+        state.tasks.unshift({
+          ...t,
+          id: 't_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+          status: 'todo',
+          completed: false,
+          dueDate: nextDate,
+          createdAt: dateOffset(0),
+          tags: [...(t.tags || [])],
+          subtasks: (t.subtasks || []).map(s => ({ ...s, id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 100000), done: false }))
+        });
       }
 
       function getListCount(id) {
@@ -947,6 +1047,8 @@
         }
         if (t.reminderTime) badges.push(`<span class="badge">⏰ ${esc(t.reminderTime)}</span>`);
         if (pLabel) badges.push(`<span class="badge badge-${t.priority}">${pLabel}</span>`);
+        const rLabel = { daily: 'Her gün', weekly: 'Her hafta', monthly: 'Her ay' }[t.repeat] || '';
+        if (rLabel) badges.push(`<span class="badge">🔁 ${rLabel}</span>`);
         (t.tags || []).forEach(tag => badges.push(`<span class="badge badge-tag">#${esc(tag)}</span>`));
 
         const trashActions = t.deleted ? `
@@ -993,8 +1095,10 @@
             e.stopPropagation();
             const t = state.tasks.find(x => x.id === btn.dataset.check);
             if (!t) return;
+            const wasCompleted = t.completed;
             t.completed = !t.completed;
             t.status = t.completed ? 'done' : 'todo';
+            if (t.completed && !wasCompleted) spawnRecurringIfNeeded(t);
             if (t.completed) playDing();
             safeSave();
             render();
@@ -1017,8 +1121,10 @@
             const [id, st] = btn.dataset.status.split('|');
             const t = state.tasks.find(x => x.id === id);
             if (!t) return;
+            const wasCompleted2 = t.completed;
             t.status = st;
             t.completed = (st === 'done');
+            if (t.completed && !wasCompleted2) spawnRecurringIfNeeded(t);
             if (t.completed) playDing();
             safeSave();
             render();
@@ -1116,6 +1222,9 @@
         document.getElementById('viewListBtn').classList.toggle('active', state.view === 'list');
         document.getElementById('viewKanbanBtn').classList.toggle('active', state.view === 'kanban');
         document.getElementById('soundBtn').textContent = state.sound ? '🔊' : '🔇';
+        document.body.classList.toggle('dark', !!state.dark);
+        const darkBtn = document.getElementById('darkBtn');
+        if (darkBtn) darkBtn.textContent = state.dark ? '☀️' : '🌙';
 
         const isNotes = state.activeList === 'notes';
         const isTrash = state.activeList === 'trash';
@@ -1214,6 +1323,15 @@
             </select>
           </div>
           <div class="field">
+            <label>Tekrar</label>
+            <select id="dRepeat">
+              <option value="none" ${(t.repeat || 'none') === 'none' ? 'selected' : ''}>Tekrar yok</option>
+              <option value="daily" ${t.repeat === 'daily' ? 'selected' : ''}>Her gün</option>
+              <option value="weekly" ${t.repeat === 'weekly' ? 'selected' : ''}>Her hafta</option>
+              <option value="monthly" ${t.repeat === 'monthly' ? 'selected' : ''}>Her ay</option>
+            </select>
+          </div>
+          <div class="field">
             <label>Etiketler (virgülle ayır)</label>
             <input id="dTags" type="text" value="${esc((t.tags || []).join(', '))}" placeholder="iş, acil, sunum" />
           </div>
@@ -1241,8 +1359,10 @@
 
         document.getElementById('dTitle').oninput = (e) => { t.title = e.target.value; safeSave(); renderMain(); };
         document.getElementById('dStatus').onchange = (e) => {
+          const wasCompleted3 = t.completed;
           t.status = e.target.value;
           t.completed = (t.status === 'done');
+          if (t.completed && !wasCompleted3) spawnRecurringIfNeeded(t);
           if (t.completed) playDing();
           safeSave(); render();
         };
@@ -1255,6 +1375,7 @@
         });
         document.getElementById('dTime').onchange = (e) => { t.reminderTime = e.target.value; safeSave(); renderMain(); };
         document.getElementById('dPriority').onchange = (e) => { t.priority = e.target.value; safeSave(); renderMain(); };
+        document.getElementById('dRepeat').onchange = (e) => { t.repeat = e.target.value; safeSave(); renderMain(); };
         document.getElementById('dTags').oninput = (e) => {
           t.tags = e.target.value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
           safeSave(); renderMain();
@@ -1333,6 +1454,7 @@
           priority: parsed.priority,
           tags: parsed.tags,
           notes: '',
+          repeat: parsed.repeat || 'none',
           subtasks: [],
           createdAt: dateOffset(0)
         });
@@ -1368,6 +1490,68 @@
         safeSave();
         renderMain();
         showToast(state.sound ? 'Ses açıldı' : 'Ses kapatıldı');
+      };
+
+      document.getElementById('darkBtn').onclick = () => {
+        state.dark = !state.dark;
+        safeSave();
+        renderMain();
+        showToast(state.dark ? 'Koyu tema açıldı' : 'Koyu tema kapatıldı');
+      };
+
+      // WebDAV bulut yedegi (kendi sunucunuz: Nextcloud, Hetzner Storage vb.)
+      const WD_KEY = 'wundernote_webdav_v1';
+      function wdStatus(msg) { const el = document.getElementById('wdStatus'); if (el) el.textContent = msg; }
+      function wdReadCfg(save) {
+        const cfg = {
+          url: document.getElementById('wdUrl').value.trim(),
+          user: document.getElementById('wdUser').value.trim(),
+          pass: document.getElementById('wdPass').value
+        };
+        if (save) { try { localStorage.setItem(WD_KEY, JSON.stringify(cfg)); } catch (err) {} }
+        return cfg;
+      }
+      function wdAuth(cfg) {
+        return 'Basic ' + btoa(unescape(encodeURIComponent(cfg.user + ':' + cfg.pass)));
+      }
+      try {
+        const savedWd = JSON.parse(localStorage.getItem(WD_KEY) || 'null');
+        if (savedWd) {
+          document.getElementById('wdUrl').value = savedWd.url || '';
+          document.getElementById('wdUser').value = savedWd.user || '';
+          document.getElementById('wdPass').value = savedWd.pass || '';
+        }
+      } catch (err) {}
+      document.getElementById('wdUpBtn').onclick = async () => {
+        const cfg = wdReadCfg(true);
+        if (!cfg.url) { wdStatus('Önce WebDAV adresini yazın.'); return; }
+        wdStatus('Yükleniyor...');
+        try {
+          const res = await fetch(cfg.url, {
+            method: 'PUT',
+            headers: { 'Authorization': wdAuth(cfg), 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          wdStatus('Buluta yüklendi ✓');
+          showToast('Bulut yedeği yüklendi');
+        } catch (err) { wdStatus('Yükleme hatası: ' + err.message); }
+      };
+      document.getElementById('wdDownBtn').onclick = async () => {
+        const cfg = wdReadCfg(true);
+        if (!cfg.url) { wdStatus('Önce WebDAV adresini yazın.'); return; }
+        wdStatus('İndiriliyor...');
+        try {
+          const res = await fetch(cfg.url, { headers: { 'Authorization': wdAuth(cfg) } });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (!data || !Array.isArray(data.tasks)) throw new Error('Geçersiz yedek');
+          if (!confirm('Buluttaki yedek telefondaki verilerin üzerine yazılacak. Emin misiniz?')) { wdStatus('İptal edildi.'); return; }
+          state = { ...getDefaultState(), ...data };
+          safeSave(); applyTheme(); render();
+          wdStatus('Buluttan alındı ✓');
+          showToast('Bulut yedeği geri yüklendi');
+        } catch (err) { wdStatus('İndirme hatası: ' + err.message); }
       };
 
       document.querySelectorAll('[data-filter]').forEach(ch => {

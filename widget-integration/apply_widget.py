@@ -80,6 +80,10 @@ java_bridge = """
                         WunderNoteAlarmScheduler.scheduleAll(widgetContext, json);
                     }
                     @JavascriptInterface
+                    public void syncBackup(String json) {
+                        WunderNoteBackup.write(widgetContext, json);
+                    }
+                    @JavascriptInterface
                     public String getToday() {
                         return widgetContext.getSharedPreferences(
                                 WunderNoteWidgetProvider.PREFS, Context.MODE_PRIVATE)
@@ -109,6 +113,10 @@ kotlin_bridge = """
                 @JavascriptInterface
                 fun syncAlarms(json: String) {
                     WunderNoteAlarmScheduler.scheduleAll(widgetContext, json)
+                }
+                @JavascriptInterface
+                fun syncBackup(json: String) {
+                    WunderNoteBackup.write(widgetContext, json)
                 }
                 @JavascriptInterface
                 fun getToday(): String {
@@ -178,5 +186,79 @@ else:
         java_activity.write_text(text, encoding="utf-8")
     print("--- MainActivity (yamalanmis) ---")
     print(java_activity.read_text(encoding="utf-8"))
+
+# --- Uygulama ikonu (saf Python PNG uretici: mavi gradyan + beyaz tik) ---
+import struct
+import zlib
+
+def _png_bytes(size, color_at):
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)
+        for x in range(size):
+            raw.extend(color_at(x / max(size - 1, 1), y / max(size - 1, 1)))
+    def chunk(tag, data):
+        out = struct.pack(">I", len(data)) + tag + data
+        return out + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+    png += chunk(b"IEND", b"")
+    return png
+
+def _dist_to_segment(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    if dx == 0 and dy == 0:
+        return ((px - x1) ** 2 + (py - y1) ** 2) ** 0.5
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
+    cx, cy = x1 + t * dx, y1 + t * dy
+    return ((px - cx) ** 2 + (py - cy) ** 2) ** 0.5
+
+def _icon_color(nx, ny):
+    t = (nx + ny) / 2.0
+    r = int(30 + (37 - 30) * t)
+    g = int(58 + (99 - 58) * t)
+    b = int(95 + (235 - 95) * t)
+    d = min(
+        _dist_to_segment(nx, ny, 0.20, 0.52, 0.42, 0.74),
+        _dist_to_segment(nx, ny, 0.42, 0.74, 0.82, 0.26),
+    )
+    if d < 0.065:
+        return (255, 255, 255)
+    return (r, g, b)
+
+for folder, size in (("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96),
+                     ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)):
+    target = res_dir / folder
+    target.mkdir(parents=True, exist_ok=True)
+    data = _png_bytes(size, _icon_color)
+    (target / "ic_launcher.png").write_bytes(data)
+    (target / "ic_launcher_round.png").write_bytes(data)
+
+splash_dir = res_dir / "drawable"
+splash_dir.mkdir(parents=True, exist_ok=True)
+(splash_dir / "splash.png").write_bytes(_png_bytes(512, _icon_color))
+
+# --- Release imzalama (keystore GitHub cache'inden gelir, bkz. workflow) ---
+gradle_file = root / "android" / "app" / "build.gradle"
+if gradle_file.exists():
+    g = gradle_file.read_text(encoding="utf-8")
+    if "wundernote-release.keystore" not in g:
+        signing = (
+            "    signingConfigs {\n"
+            "        release {\n"
+            "            storeFile file(\"${System.getenv('HOME')}/.android/wundernote-release.keystore\")\n"
+            "            storePassword 'wundernote2026'\n"
+            "            keyAlias 'wundernote'\n"
+            "            keyPassword 'wundernote2026'\n"
+            "        }\n"
+            "    }\n"
+        )
+        if "    buildTypes {" in g:
+            g = g.replace("    buildTypes {", signing + "    buildTypes {", 1)
+        if "        release {" in g:
+            g = g.replace("        release {",
+                          "        release {\n            signingConfig signingConfigs.release\n", 1)
+        gradle_file.write_text(g, encoding="utf-8")
 
 print("WunderNote widget basariyla eklendi")

@@ -114,6 +114,33 @@ public class WunderNoteAlarmScheduler {
         }
     }
 
+    public static void scheduleSnooze(Context context, String title, int code) {
+        try {
+            ensureChannel(context);
+            AlarmManager alarmManager =
+                    (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarmManager == null) return;
+            Intent intent = new Intent(context, WunderNoteAlarmReceiver.class);
+            intent.putExtra("title", title);
+            intent.putExtra("time", "");
+            intent.putExtra("code", code);
+            int snoozeCode = (code ^ 0x5eed) & 0x7fffffff;
+            PendingIntent pending = PendingIntent.getBroadcast(context, snoozeCode, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            long triggerAt = System.currentTimeMillis() + 5 * 60 * 1000L;
+            boolean exact = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                exact = alarmManager.canScheduleExactAlarms();
+            }
+            if (exact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     public static String loadSavedAlarms(Context context) {
         return context.getSharedPreferences(WunderNoteWidgetProvider.PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_ALARMS, "[]");

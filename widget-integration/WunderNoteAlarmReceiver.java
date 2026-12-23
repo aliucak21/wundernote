@@ -13,8 +13,20 @@ import androidx.core.app.NotificationCompat;
 
 public class WunderNoteAlarmReceiver extends BroadcastReceiver {
 
+    public static final String ACTION_SNOOZE = "com.aliucak21.wundernote.SNOOZE";
+
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent != null && ACTION_SNOOZE.equals(intent.getAction())) {
+            String snoozeTitle = intent.getStringExtra("title");
+            int snoozeCode = intent.getIntExtra("code", 0);
+            WunderNoteAlarmScheduler.scheduleSnooze(context,
+                    snoozeTitle == null ? "Gorev hatirlatma" : snoozeTitle, snoozeCode);
+            NotificationManager manager =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null && snoozeCode != 0) manager.cancel(snoozeCode);
+            return;
+        }
         WunderNoteAlarmScheduler.ensureChannel(context);
 
         String title = intent.getStringExtra("title");
@@ -29,6 +41,15 @@ public class WunderNoteAlarmReceiver extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        int notifCode = intent.getIntExtra("code", title.hashCode() & 0x7fffffff);
+
+        Intent snoozeIntent = new Intent(context, WunderNoteAlarmReceiver.class);
+        snoozeIntent.setAction(ACTION_SNOOZE);
+        snoozeIntent.putExtra("title", title);
+        snoozeIntent.putExtra("code", notifCode);
+        PendingIntent snoozePending = PendingIntent.getBroadcast(context, (notifCode ^ 0x5eed) & 0x7fffffff,
+                snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         Notification notification = new NotificationCompat.Builder(context, WunderNoteAlarmScheduler.CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
@@ -40,13 +61,13 @@ public class WunderNoteAlarmReceiver extends BroadcastReceiver {
                 .setSound(sound)
                 .setAutoCancel(true)
                 .setContentIntent(activityPending)
+                .addAction(android.R.drawable.ic_lock_idle_alarm, "5 dk ertele", snoozePending)
                 .build();
 
         NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) {
-            int code = intent.getIntExtra("code", title.hashCode() & 0x7fffffff);
-            manager.notify(code, notification);
+            manager.notify(notifCode, notification);
         }
     }
 }

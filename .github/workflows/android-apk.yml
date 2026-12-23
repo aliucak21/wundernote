@@ -40,15 +40,32 @@ jobs:
       - name: Add Today home-screen widget
         run: python3 widget-integration/apply_widget.py
 
-      - name: Build debug APK
+      # Sabit imzalama anahtari: ilk derlemede uretilir, cache ile sonraki derlemelerde ayni kalir
+      - name: Cache release keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/wundernote-release.keystore
+          key: wundernote-release-keystore-v1
+
+      - name: Generate release keystore if missing
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/wundernote-release.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/wundernote-release.keystore" \
+              -alias wundernote -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass wundernote2026 -keypass wundernote2026 \
+              -dname "CN=WunderNote, OU=Personal, O=WunderNote, L=Istanbul, ST=Istanbul, C=TR"
+          fi
+
+      - name: Build release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: wundernote-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
