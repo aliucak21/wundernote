@@ -736,6 +736,18 @@
         } catch (err) {
           // Kısıtlı iframe ortamlarında sessizce devam et
         }
+        try { syncTodayWidget(); } catch (err) {}
+      }
+
+      // Android ana ekran widget'ina bugunun gorevlerini gonderir (sadece APK icinde calisir)
+      function syncTodayWidget() {
+        if (!window.AndroidWidget || typeof window.AndroidWidget.syncToday !== 'function') return;
+        if (typeof state === 'undefined' || !state || !Array.isArray(state.tasks)) return;
+        const today = dateOffset(0);
+        const items = state.tasks
+          .filter(t => !t.deleted && t.dueDate === today)
+          .map(t => ({ title: t.title || '', completed: !!t.completed, time: t.reminderTime || '' }));
+        window.AndroidWidget.syncToday(JSON.stringify(items));
       }
 
       let state = safeLoad();
@@ -1305,6 +1317,7 @@
       function render() {
         renderSidebar();
         renderMain();
+        try { syncTodayWidget(); } catch (err) {}
       }
 
       function closeMobileSidebar() {

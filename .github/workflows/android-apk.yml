@@ -37,6 +37,9 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Today home-screen widget
+        run: python3 widget-integration/apply_widget.py
+
       - name: Build debug APK
         working-directory: android
         run: |
