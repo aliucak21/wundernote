@@ -256,9 +256,12 @@ if gradle_file.exists():
         )
         if "    buildTypes {" in g:
             g = g.replace("    buildTypes {", signing + "    buildTypes {", 1)
-        if "        release {" in g:
-            g = g.replace("        release {",
-                          "        release {\n            signingConfig signingConfigs.release\n", 1)
+        cut = g.find("    buildTypes {")
+        if cut >= 0:
+            head, tail = g[:cut], g[cut:]
+            tail = tail.replace("        release {",
+                                "        release {\n            signingConfig signingConfigs.release\n", 1)
+            g = head + tail
         gradle_file.write_text(g, encoding="utf-8")
 
 print("WunderNote widget basariyla eklendi")
